@@ -37,3 +37,44 @@ export function stripTitleLine(text: string, title: string, number: number) {
     (first === t || first === `chapter ${number}` || first === `chapter ${number} ${t}` || (first.startsWith("chapter ") && first.endsWith(t)));
   return isTitle ? lines.slice(1).join("\n").trimStart() : text.trim();
 }
+
+const normWords = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+
+/** How much of `a`'s words also appear in `b` (0–1). */
+export function wordOverlap(a: string, b: string) {
+  const wa = normWords(a);
+  if (wa.length === 0) return 0;
+  const wb = new Set(normWords(b));
+  return wa.filter((w) => wb.has(w)).length / wa.length;
+}
+
+/**
+ * If a new chapter starts by repeating (or closely paraphrasing) the previous chapter's last lines,
+ * remove those opening sentences. Checks at most the first 3 sentences / ~400 characters.
+ */
+export function trimRepeatedOpening(text: string, previousContent: string): { text: string; trimmed: boolean } {
+  const tail = previousContent.trim().slice(-600);
+  if (!tail) return { text, trimmed: false };
+  let out = text.trimStart();
+  let removed = 0;
+  for (let i = 0; i < 3 && removed < 400; i++) {
+    const m = /^[\s\S]*?[.!?…]["”’'»)\]]*(?=\s|$)/.exec(out);
+    if (!m) break;
+    const sentence = m[0];
+    const words = normWords(sentence);
+    if (words.length < 5) break;
+    const repeated = normWords(tail).join(" ").includes(words.join(" ")) || wordOverlap(sentence, tail) >= 0.8;
+    if (!repeated) break;
+    out = out.slice(sentence.length).trimStart();
+    removed += sentence.length;
+  }
+  // Never cut away a real chapter by mistake
+  if (removed === 0 || out.length < text.length * 0.8) return { text, trimmed: false };
+  return { text: out, trimmed: true };
+}

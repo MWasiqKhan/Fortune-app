@@ -1,7 +1,16 @@
 /** All AI prompts in one place, so they are easy to improve. */
 import { getAudience } from "../config";
+import { readStoryBible, STORY_BIBLE_JSON_SCHEMA, storyBiblePrompt, type StoryBible } from "../story-bible";
 
-export type BookInfo = { title: string; genre: string; audience: string; audienceNote?: string; idea: string; authorName?: string };
+export type BookInfo = {
+  title: string;
+  genre: string;
+  audience: string;
+  audienceNote?: string;
+  idea: string;
+  authorName?: string;
+  storyBible?: unknown; // saved JSON — read with readStoryBible
+};
 
 /** Audience + reading-level rules. Older books have free-text audiences — use them as they are. */
 export const audienceText = (b: BookInfo) => {
@@ -10,8 +19,11 @@ export const audienceText = (b: BookInfo) => {
   return b.audienceNote?.trim() ? `${base} More about the readers: ${b.audienceNote.trim()}` : base;
 };
 
-const bookBlock = (b: BookInfo) =>
-  `Title: ${b.title}\nGenre: ${b.genre}\nAudience and reading level: ${audienceText(b)}\nSynopsis / core idea: ${b.idea}`;
+/** Book facts for every prompt — includes the Story Bible (exact names) when the book has one. */
+const bookBlock = (b: BookInfo) => {
+  const bible = storyBiblePrompt(readStoryBible(b.storyBible));
+  return `Title: ${b.title}\nGenre: ${b.genre}\nAudience and reading level: ${audienceText(b)}\nSynopsis / core idea: ${b.idea}${bible ? `\n\n${bible}` : ""}`;
+};
 
 export const GHOSTWRITER_SYSTEM =
   "You are an award-winning professional ghostwriter. You write vivid, original, publish-ready prose that fits the genre and audience, and you keep the reading level steady from the first chapter to the last. Never mention that you are an AI.";
@@ -24,9 +36,93 @@ ${bookBlock(b)}
 The story (or argument) must build across the chapters: each chapter moves things forward and raises the stakes, the climax comes near the end, and only the last chapter resolves everything.
 Every chapter must suit the audience and reading level above.
 
+Also write the STORY BIBLE: the fixed facts every chapter must follow.
+- characters: every important character with ONE fixed full name (and the short name used in the text, in "facts"), role, age, key facts, relationships
+- places: the town / city and the key locations, each with one fixed name
+- facts: the key facts and timeline (what happened before the story, important objects and their names, rules of the world)
+- tone, and pointOfView (e.g. "third person past tense, following Maya")
+${readStoryBible(b.storyBible) ? "Keep every name from the existing Story Bible above exactly as it is.\n" : ""}Use the same names in the chapter summaries.
+
 Return ONLY a JSON object in this exact shape:
-{"chapters":[{"title":"Chapter title (no 'Chapter 1:' prefix)","summary":"3-5 sentences describing what happens / what is covered in this chapter"}]}`;
+{"storyBible":{"characters":[{"name":"","role":"","age":"","facts":"","relationships":""}],"places":[{"name":"","description":""}],"facts":[""],"tone":"","pointOfView":""},
+ "chapters":[{"title":"Chapter title (no 'Chapter 1:' prefix)","summary":"3-5 sentences describing what happens / what is covered in this chapter"}]}`;
 }
+
+/** For books written before the Story Bible existed: build it from the chapters that are already written. */
+export function storyBibleFromChaptersPrompt(b: BookInfo, chapters: { number: number; title: string; text: string }[]) {
+  return `Build the STORY BIBLE for this book from its chapters: the fixed names and facts every chapter must follow.
+
+${bookBlock({ ...b, storyBible: null })}
+
+${chapters.map((c) => `--- Chapter ${c.number}: ${c.title} ---\n${c.text}`).join("\n\n")}
+
+Rules:
+- One entry per character / place, with the name used in the FIRST chapter it appears in.
+- If the chapters use different names for the same person or place (e.g. a different first name for the grandmother, or "Willow Cove" vs "Willow Bay"), keep the first one and write the conflict in that entry's facts / description, e.g. "called 'Clara' by mistake in chapter 5".
+- facts: key facts and timeline. tone and pointOfView as used in the book.
+
+Return ONLY a JSON object: {"characters":[{"name":"","role":"","age":"","facts":"","relationships":""}],"places":[{"name":"","description":""}],"facts":[""],"tone":"","pointOfView":""}`;
+}
+
+/** After a chapter is written: find characters / places that are not in the Story Bible yet. */
+export function newEntitiesPrompt(bible: StoryBible, chapter: { number: number; title: string; content: string }) {
+  const known = [...bible.characters.map((c) => c.name), ...bible.places.map((p) => p.name)].join(", ") || "(none)";
+  return `Below is Chapter ${chapter.number} ("${chapter.title}") of a book. Already known names: ${known}.
+
+List only NEW named characters and NEW named places that appear in this chapter and are not in the known list (also not a short form of a known name, e.g. "Maggie" for "Margaret Marsh"). Skip unnamed people ("the waiter") and real world-famous places unless they are a setting.
+Return ONLY JSON: {"characters":[{"name":"","role":"","age":"","facts":"","relationships":""}],"places":[{"name":"","description":""}]} — empty arrays if there is nothing new.
+
+"""
+${chapter.content.slice(0, 40000)}
+"""`;
+}
+
+export const NEW_ENTITIES_SCHEMA = {
+  type: "object",
+  properties: { characters: STORY_BIBLE_JSON_SCHEMA.properties.characters, places: STORY_BIBLE_JSON_SCHEMA.properties.places },
+  required: ["characters", "places"],
+};
+
+/** Continuity check of ONE chapter against the Story Bible and its neighbours. */
+export function continuityPrompt(opts: {
+  bible: string;
+  chapter: { number: number; title: string; content: string };
+  total: number;
+  previousEnding?: string;
+}) {
+  const isFinal = opts.chapter.number === opts.total;
+  return `You are a continuity editor. Check Chapter ${opts.chapter.number} of ${opts.total} ("${opts.chapter.title}") against the Story Bible.
+
+${opts.bible || "(This book has no Story Bible yet — only check the chapter against itself and the previous chapter.)"}
+${opts.previousEnding ? `\nThe previous chapter ended with:\n"""${opts.previousEnding}"""\n` : ""}
+Find ONLY real problems:
+- name: a character called by a different name than in the Story Bible (e.g. a different first name for the same grandmother)
+- place: a place with a different name (e.g. "Willow Bay" instead of "Willow Cove")
+- contradiction: a fact that contradicts the Story Bible or itself (ages, relationships, objects, timeline)
+- repeat: the chapter opens by repeating or paraphrasing the previous chapter's last lines
+${isFinal ? "" : "- ending: this is NOT the last chapter, but it ends as if the whole book is over (everything resolved, farewell / epilogue tone)\n"}
+For each problem quote the exact words from the chapter. If there are no problems, return an empty list.
+Return ONLY JSON: {"issues":[{"type":"name|place|contradiction|repeat|ending","quote":"exact words from the chapter","problem":"one short sentence","fix":"one short suggestion"}]}
+
+"""
+${opts.chapter.content.slice(0, 40000)}
+"""`;
+}
+
+export const CONTINUITY_SCHEMA = {
+  type: "object",
+  properties: {
+    issues: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { type: { type: "string" }, quote: { type: "string" }, problem: { type: "string" }, fix: { type: "string" } },
+        required: ["type", "quote", "problem", "fix"],
+      },
+    },
+  },
+  required: ["issues"],
+};
 
 export function chapterPrompt(opts: {
   book: BookInfo;
@@ -56,7 +152,9 @@ ${outline}
 
 This chapter should cover: ${opts.chapter.summary}
 ${opts.previousRecap ? `\nWhat happened in the previous chapter (as written):\n${opts.previousRecap}\n` : ""}${
-    opts.previousEnding ? `\nThe previous chapter ended with these words — continue smoothly from here, do not repeat them:\n"""${opts.previousEnding}"""\n` : ""
+    opts.previousEnding
+      ? `\nThe previous chapter ended with these words (for context only):\n"""${opts.previousEnding}"""\nDo NOT repeat or paraphrase these final lines. Start this chapter with a new scene or a new moment.\n`
+      : ""
   }${
     opts.earlierEndings.length
       ? `\nEndings of earlier chapters — do NOT reuse their wording, images or closing ideas:\n${opts.earlierEndings.map((e) => `- "${e}"`).join("\n")}\n`
@@ -114,27 +212,33 @@ ${chapter.content.slice(0, 40000)}
 """`;
 }
 
+/** Extra context for edits of a book chapter: its Story Bible (names must not change) and the word count. */
+export type EditContext = { words: number; bible?: string };
+const bibleNote = (ctx: EditContext) => (ctx.bible ? `\n\n${ctx.bible}\nDo not change any of these names or facts.` : "");
+
 export const EDIT_MODES = {
   proofread: {
     label: "Proofread",
     description: "Fix spelling, grammar and punctuation only.",
     system: "You are a meticulous professional proofreader.",
-    prompt: (text: string) =>
-      `Proofread the text below. Fix ONLY spelling, grammar, punctuation and typos. Do not change the style, wording or meaning. Keep paragraph breaks. Return ONLY the corrected text, nothing else.\n\n"""\n${text}\n"""`,
+    prompt: (text: string, ctx: EditContext) =>
+      `Proofread the text below. Fix ONLY spelling, grammar, punctuation and typos. Do not change the style, wording or meaning. Keep paragraph breaks. Return ONLY the corrected text, nothing else.${bibleNote(ctx)}\n\n"""\n${text}\n"""`,
   },
   line: {
     label: "Line edit",
-    description: "Improve flow, clarity and style sentence by sentence.",
+    description: "Improve flow, clarity and style sentence by sentence — same length.",
     system: "You are a senior line editor at a top publishing house.",
-    prompt: (text: string) =>
-      `Line-edit the text below: improve clarity, rhythm, word choice and flow sentence by sentence, remove repetition and weak phrasing, while keeping the author's voice, meaning and plot. Keep paragraph breaks. Return ONLY the edited text, nothing else.\n\n"""\n${text}\n"""`,
+    prompt: (text: string, ctx: EditContext) =>
+      `Line-edit the text below: improve clarity, rhythm, word choice and flow sentence by sentence, remove repetition and weak phrasing, while keeping the author's voice, meaning, plot and every scene. Keep paragraph breaks.
+LENGTH RULE: the original has ${ctx.words.toLocaleString("en-US")} words. Your edited text must have about the same length — between ${Math.round(ctx.words * 0.9).toLocaleString("en-US")} and ${Math.round(ctx.words * 1.1).toLocaleString("en-US")} words. Do not cut scenes, dialogue or description to shorten it.
+Return ONLY the edited text, nothing else.${bibleNote(ctx)}\n\n"""\n${text}\n"""`,
   },
   developmental: {
     label: "Developmental feedback",
     description: "Big-picture notes: structure, pacing, characters, clarity.",
     system: "You are an experienced developmental editor giving kind but honest, specific feedback.",
-    prompt: (text: string) =>
-      `Give developmental editing feedback on the text below. Use these sections with short headings:\n1. Overall impression\n2. Strengths\n3. Structure & pacing\n4. Characters / voice (or argument & clarity for non-fiction)\n5. Top 5 specific, actionable improvements (quote the passage where helpful)\nUse plain text with simple "- " bullet points.\n\n"""\n${text}\n"""`,
+    prompt: (text: string, ctx: EditContext) =>
+      `Give developmental editing feedback on the text below. Use these sections with short headings:\n1. Overall impression\n2. Strengths\n3. Structure & pacing\n4. Characters / voice (or argument & clarity for non-fiction)\n5. Top 5 specific, actionable improvements (quote the passage where helpful)\nUse plain text with simple "- " bullet points.${ctx.bible ? `${bibleNote(ctx)} Point out any place where the text contradicts it.` : ""}\n\n"""\n${text}\n"""`,
   },
 } as const;
 
@@ -195,12 +299,13 @@ const str = { type: "string" };
 export const OUTLINE_SCHEMA = {
   type: "object",
   properties: {
+    storyBible: STORY_BIBLE_JSON_SCHEMA,
     chapters: {
       type: "array",
       items: { type: "object", properties: { title: str, summary: str }, required: ["title", "summary"] },
     },
   },
-  required: ["chapters"],
+  required: ["storyBible", "chapters"],
 };
 
 export const MARKETING_SCHEMA = {

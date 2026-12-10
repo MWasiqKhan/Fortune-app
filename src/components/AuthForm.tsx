@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export function AuthForm({
   mode,
@@ -37,6 +38,10 @@ export function AuthForm({
 
   return (
     <div className="mx-auto max-w-sm">
+      <p className="mb-4 text-center font-serif text-2xl font-bold">
+        {APP_NAME}
+        <span className="block font-sans text-xs font-normal tracking-wide text-ink-soft italic">{APP_TAGLINE}</span>
+      </p>
       <div className="card">
         <h1 className="h1">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
         <p className="mt-1 muted">{mode === "login" ? "Log in to continue writing." : `Get ${bonus} free credits to start.`}</p>

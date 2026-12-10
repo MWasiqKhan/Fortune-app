@@ -2,6 +2,9 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "My books" };
 
 export default async function BooksPage() {
   const user = await pageUser();

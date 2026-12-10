@@ -30,18 +30,33 @@ const H = 2560;
 type Art = { id: string; url: string; source: string; mode?: string };
 type Back = { coverColor: string; coverTextColor: string; backCoverText: string; blurb: string };
 
+/** Longest "what should be on it?" text (the server allows the same). */
+const EXTRA_MAX = 400;
+
+/** In the cover title, "|" means "start a new line here" (e.g. "Where the|Tide Turns"). */
+const LINE_BREAK = "|";
+const plainTitle = (t: string) =>
+  t
+    .split(LINE_BREAK)
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(" ");
+
+/** Wrap text to the width. Manual breaks ("|") always start a new line. */
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
-  let line = "";
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line);
-      line = w;
-    } else line = test;
+  for (const part of text.split(LINE_BREAK)) {
+    const words = part.split(/\s+/).filter(Boolean);
+    let line = "";
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        lines.push(line);
+        line = w;
+      } else line = test;
+    }
+    if (line) lines.push(line);
   }
-  if (line) lines.push(line);
   return lines;
 }
 
@@ -83,6 +98,43 @@ export function CoverStudio(props: {
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState<"" | "ai" | "upload" | "save" | "back">("");
   const [error, setError] = useState("");
+  const titleRef = useRef<HTMLInputElement>(null);
+
+  /** Back cover colour = average colour of the bottom quarter of the front cover; text black or white for contrast. */
+  function matchCoverColours() {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const y0 = Math.floor(canvas.height * 0.75);
+    const { data } = ctx.getImageData(0, y0, canvas.width, canvas.height - y0);
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let n = 0;
+    for (let i = 0; i < data.length; i += 16) {
+      r += data[i];
+      g += data[i + 1];
+      b += data[i + 2];
+      n++;
+    }
+    const hex = (v: number) => Math.round(v / n).toString(16).padStart(2, "0");
+    const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / n / 255;
+    setBack((prev) => ({ ...prev, coverColor: `#${hex(r)}${hex(g)}${hex(b)}`, coverTextColor: luminance > 0.55 ? "#1a1a1a" : "#ffffff" }));
+  }
+  function insertLineBreak() {
+    const el = titleRef.current;
+    const at = el?.selectionStart ?? title.length;
+    const end = el?.selectionEnd ?? at;
+    const before = title.slice(0, at).trimEnd();
+    setTitle(before + LINE_BREAK + title.slice(end).trimStart());
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(before.length + 1, before.length + 1);
+    });
+  }
+  // Errors shown right next to the button that caused them
+  const [aiError, setAiError] = useState("");
+  const [uploadError, setUploadError] = useState("");
   const [notice, setNotice] = useState("");
   const [back, setBack] = useState(props.back);
 
@@ -139,14 +191,15 @@ export function CoverStudio(props: {
     ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 4;
 
-    // Title — shrink until it fits in 3 lines
+    // Title — shrink until it fits in 3 lines (or the author's own line breaks, max 4)
     const t = uppercase ? title.toUpperCase() : title;
+    const maxLines = Math.min(4, Math.max(3, t.split(LINE_BREAK).filter((x) => x.trim()).length));
     let size = titleSize;
     let lines: string[] = [];
     for (; size > 60; size -= 6) {
       ctx.font = `${font.weight} ${size}px ${font.family}`;
       lines = wrap(ctx, t, W * 0.84);
-      if (lines.length <= 3 && lines.every((l) => ctx.measureText(l).width <= W * 0.88)) break;
+      if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= W * 0.88)) break;
     }
     const lineH = size * 1.08;
     const subSize = Math.round(size * 0.36);
@@ -175,14 +228,14 @@ export function CoverStudio(props: {
 
   async function generateAI() {
     setBusy("ai");
-    setError("");
+    setAiError("");
     setNotice("");
     try {
       const { files } = await api<{ files: { id: string; url: string; mode: string }[] }>(`/api/books/${props.bookId}/cover/art`, {
         style,
         extra,
         mode: aiMode,
-        title,
+        title: plainTitle(title),
         subtitle,
         author,
       });
@@ -192,7 +245,7 @@ export function CoverStudio(props: {
       setNotice(files.length > 1 ? `${files.length} designs ready — click each one under "Your pictures" to compare, then save your favourite.` : "Design ready.");
       router.refresh();
     } catch (e) {
-      setError((e as Error).message);
+      setAiError((e as Error).message);
     } finally {
       setBusy("");
     }
@@ -200,7 +253,7 @@ export function CoverStudio(props: {
 
   async function upload(file: File) {
     setBusy("upload");
-    setError("");
+    setUploadError("");
     try {
       const form = new FormData();
       form.set("file", file);
@@ -211,7 +264,7 @@ export function CoverStudio(props: {
       setArtId(data.file.id);
       setOverlay(true);
     } catch (e) {
-      setError((e as Error).message);
+      setUploadError((e as Error).message);
     } finally {
       setBusy("");
     }
@@ -277,7 +330,15 @@ export function CoverStudio(props: {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="label">Title</label>
-              <input value={title} onChange={(e) => setTitle(e.target.value)} className="input" />
+              <div className="flex gap-2">
+                <input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} className="input flex-1" />
+                <button type="button" className="btn-outline px-3 text-xs whitespace-nowrap" onClick={insertLineBreak} title="Start a new line here">
+                  ↵ Line break
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-ink-soft">
+                Type <b>|</b> (or click ↵) where a new line should start, e.g. <i>Where the|Tide Turns</i>. This only changes the cover, not your book title.
+              </p>
             </div>
             <div>
               <label className="label">Subtitle (optional)</label>
@@ -311,11 +372,30 @@ export function CoverStudio(props: {
               <select value={style} onChange={(e) => setStyle(e.target.value)} className="input">
                 {props.styles.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
-              <input value={extra} onChange={(e) => setExtra(e.target.value)} maxLength={400} className="input" placeholder="Optional: what should be on it?" />
+            </div>
+            <div className="mt-2">
+              <label className="label" htmlFor="cover-extra">What should be on it? (optional)</label>
+              <textarea
+                id="cover-extra"
+                value={extra}
+                onChange={(e) => setExtra(e.target.value.slice(0, EXTRA_MAX))}
+                maxLength={EXTRA_MAX}
+                rows={3}
+                className="input"
+                placeholder="e.g. a lighthouse at dusk, a girl with a red umbrella on the pier, soft golden light"
+              />
+              <p className={`mt-1 text-right text-xs ${extra.length >= EXTRA_MAX ? "text-red-700" : "text-ink-soft"}`}>
+                {extra.length}/{EXTRA_MAX}
+              </p>
             </div>
             <button className="btn-gold mt-2 w-full sm:w-auto" onClick={generateAI} disabled={busy !== ""}>
               {busy === "ai" ? "Designing your options… (about 30 sec)" : aiMode === "full" ? "Design my cover (2 options)" : "Paint the picture (2 options)"}
             </button>
+            {aiError && (
+              <div className="mt-2">
+                <ErrorNote message={aiError} />
+              </div>
+            )}
             {aiMode === "full" && (
               <p className="mt-1 text-xs text-ink-soft">
                 You get 2 designs. AI lettering is not always perfect — pick one where the title and name are spelled right, or use &quot;Picture only&quot;
@@ -357,6 +437,11 @@ export function CoverStudio(props: {
               onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
             />
             {busy === "upload" && <p className="mt-1 text-xs text-ink-soft">Uploading…</p>}
+            {uploadError && (
+              <div className="mt-2">
+                <ErrorNote message={uploadError} />
+              </div>
+            )}
           </div>
           {!img && (
             <div className="flex items-center gap-2">
@@ -416,6 +501,9 @@ export function CoverStudio(props: {
             <label className="flex items-center gap-2 text-sm">
               Text <input type="color" value={back.coverTextColor} onChange={(e) => setBack({ ...back, coverTextColor: e.target.value })} />
             </label>
+            <button type="button" className="btn-outline py-1.5 text-sm" onClick={matchCoverColours}>
+              🎨 Match colours to my cover
+            </button>
           </div>
           <div>
             <label className="label">Back cover text</label>

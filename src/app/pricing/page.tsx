@@ -4,6 +4,9 @@ import { canUseSimulatedPayments } from "@/lib/access";
 import { fmtNum } from "@/lib/format";
 import { BuyButton } from "@/components/BuyButton";
 import { paymentsMode } from "@/lib/fake-payments";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Pricing" };
 
 export default async function PricingPage({ searchParams }: PageProps<"/pricing">) {
   const user = await getCurrentUser();

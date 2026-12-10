@@ -1,6 +1,9 @@
 import { pageUser } from "@/lib/auth";
 import { AUDIENCES, CHAPTER_LENGTHS, DEFAULT_CHAPTER_LENGTH } from "@/lib/config";
 import { NewBookForm } from "./NewBookForm";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "New book" };
 
 export default async function NewBookPage() {
   await pageUser();

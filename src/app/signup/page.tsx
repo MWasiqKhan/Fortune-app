@@ -3,6 +3,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { AuthForm } from "@/components/AuthForm";
 import { SIGNUP_BONUS_CREDITS } from "@/lib/config";
 import { signupMode } from "@/lib/access";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Sign up" };
 
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
   if (await getCurrentUser()) redirect("/dashboard");

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { PRICE_LIST, SERVICES, SIGNUP_BONUS_CREDITS } from "@/lib/config";
+import { APP_NAME, APP_TAGLINE, COMPANY_NAME } from "@/lib/brand";
 
 export default async function Home() {
   if (await getCurrentUser()) redirect("/dashboard");
@@ -12,12 +13,14 @@ export default async function Home() {
   return (
     <div className="space-y-16">
       <section className="mx-auto max-w-3xl pt-4 text-center sm:pt-10">
-        <span className="badge bg-gold-soft text-ink">✦ {SIGNUP_BONUS_CREDITS} free credits when you sign up</span>
+        <p className="font-serif text-3xl font-bold sm:text-4xl">{APP_NAME}</p>
+        <p className="mt-1 text-sm tracking-wide text-ink-soft italic">{APP_TAGLINE}</p>
+        <span className="badge mt-5 bg-gold-soft text-ink">✦ {SIGNUP_BONUS_CREDITS} free credits when you sign up</span>
         <h1 className="mt-5 font-serif text-4xl leading-tight font-bold sm:text-6xl">
           Write, publish & market your book <span className="text-gold">with AI</span>
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-soft">
-          Fortune Publishers takes authors from idea to a launch-ready book — manuscript, cover, Amazon files, marketing and audiobook. Pay only for
+          {APP_NAME} by {COMPANY_NAME} takes authors from idea to a launch-ready book — manuscript, cover, Amazon files, marketing and audiobook. Pay only for
           what you use with simple credits.
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

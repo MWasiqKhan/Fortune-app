@@ -9,6 +9,7 @@ import { fmtDate } from "@/lib/format";
 import type { MarketingKitData } from "@/lib/services/prompts";
 import { incompleteChapters, KDP_MIN_PAGES } from "@/lib/services/publishing";
 import { publishingFingerprint } from "@/lib/publishing/content";
+import { quickContinuityCheck } from "@/lib/services/continuity";
 import { personalize, withLink } from "@/lib/marketing-text";
 import { CopyButton } from "../marketing/MarketingClient";
 import { BuildFilesButton } from "./BuildFilesButton";
@@ -49,7 +50,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
   const coverPdf = file("print_cover_pdf");
   const meta = (interior?.meta ?? {}) as FileMeta;
   const base = `/books/${book.id}`;
-  const [bad, current] = await Promise.all([incompleteChapters(book.id), publishingFingerprint(book.id)]);
+  const [bad, current, continuity] = await Promise.all([incompleteChapters(book.id), publishingFingerprint(book.id), quickContinuityCheck(book.id)]);
   // Built from different content than what the book has now → the files are stale
   const outOfDate = Boolean(interior && meta.fingerprint && meta.fingerprint !== current);
   const description = kit ? withLink(personalize(kit.amazonDescription, book), book.bookLink) : "";
@@ -105,6 +106,22 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
             Finish {bad.length === 1 ? "the chapter" : `the ${bad.length} chapters`} marked ❌ above before building — a chapter that stops mid-sentence would go into
             your ebook and paperback.
           </p>
+        )}
+        {continuity.length > 0 && (
+          <div className="rounded-lg border border-gold bg-gold-soft p-3 text-sm">
+            <p className="font-semibold">⚠️ Possible continuity problems ({continuity.length}) — please check before you publish:</p>
+            <ul className="mt-2 space-y-1">
+              {continuity.slice(0, 12).map((it, i) => (
+                <li key={i}>
+                  <Link href={`${base}/chapters/${it.chapterId}`} className="font-semibold underline">Chapter {it.chapterNumber}</Link>: {it.problem}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-ink-soft">
+              This quick check only compares names and places with your Story Bible. For a full check use{" "}
+              <Link href={base} className="underline">Check continuity</Link> on the book page.
+            </p>
+          </div>
         )}
         {outOfDate && (
           <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">

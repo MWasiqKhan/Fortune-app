@@ -6,6 +6,7 @@ import { AIError, generateText } from "../ai";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
 import { EDIT_MODES, type EditMode } from "./prompts";
+import { readStoryBible, storyBiblePrompt } from "../story-bible";
 
 export const editInput = z
   .object({
@@ -20,12 +21,14 @@ export const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).lengt
 export async function runEdit(userId: string, input: z.infer<typeof editInput>) {
   let text = input.text?.trim() ?? "";
   let bookId: string | undefined;
+  let bible = "";
   if (input.chapterId) {
-    const chapter = await db.chapter.findFirst({ where: { id: input.chapterId, book: { userId } } });
+    const chapter = await db.chapter.findFirst({ where: { id: input.chapterId, book: { userId } }, include: { book: { select: { storyBible: true } } } });
     if (!chapter) throw new AppError("Chapter not found.", 404, "NOT_FOUND");
     if (!chapter.content.trim()) throw new AppError("That chapter is empty — generate or write it first.");
     text = chapter.content;
     bookId = chapter.bookId;
+    bible = storyBiblePrompt(readStoryBible(chapter.book.storyBible));
   }
 
   const words = countWords(text);
@@ -47,7 +50,7 @@ export async function runEdit(userId: string, input: z.infer<typeof editInput>) 
     async () => {
       const { text: out, provider, truncated } = await generateText({
         system: mode.system,
-        prompt: mode.prompt(text),
+        prompt: mode.prompt(text, { words, bible }),
         temperature: input.mode === "proofread" ? 0.2 : 0.6,
         maxTokens: Math.min(16000, Math.ceil(words * 2) + 1500),
       });

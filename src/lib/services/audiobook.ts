@@ -95,3 +95,27 @@ export async function previewVoice(userId: string, voiceId: string) {
     },
   );
 }
+
+/**
+ * How long narration really takes: seconds per 1,000 characters, averaged over the last 20
+ * finished chapters (all users). Used for the time estimate on the audiobook page.
+ */
+export async function narrationSpeed() {
+  const jobs = await db.job.findMany({
+    where: { type: "audiobook.chapter", status: "SUCCEEDED" },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { createdAt: true, updatedAt: true, input: true },
+  });
+  const rates = jobs
+    .map((j) => {
+      const chars = Number((j.input as { chars?: number } | null)?.chars);
+      const seconds = (j.updatedAt.getTime() - j.createdAt.getTime()) / 1000;
+      return chars > 500 && seconds > 5 ? (seconds / chars) * 1000 : NaN;
+    })
+    .filter((r) => Number.isFinite(r));
+  // Fallback from testing: a ~17,500-character chapter took about 2.5 minutes
+  if (rates.length < 3) return 9;
+  rates.sort((a, b) => a - b);
+  return rates[Math.floor(rates.length / 2)]; // median — one slow day doesn't skew it
+}

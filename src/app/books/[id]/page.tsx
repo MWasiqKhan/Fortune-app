@@ -10,6 +10,10 @@ import { countWords } from "@/lib/services/editing";
 import { fmtNum } from "@/lib/format";
 import { BookJourney, type JourneyStep } from "@/components/BookJourney";
 import { OutlineButton, ExportButtons, DeleteBookButton, BookBasicsForm, TitleCaseHint } from "./BookActions";
+import { ContinuityPanel, StoryBibleEditor } from "./StoryTools";
+import { WriteAllChapters } from "./WriteAllChapters";
+import { isEmptyBible, readStoryBible } from "@/lib/story-bible";
+import type { ContinuityReport } from "@/lib/services/continuity";
 
 export default async function BookPage({ params }: PageProps<"/books/[id]">) {
   const user = await pageUser();
@@ -113,6 +117,11 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
               />
             </div>
 
+            <WriteAllChapters
+              chapters={book.chapters.filter((c) => !c.content.trim()).map((c) => ({ id: c.id, number: c.number, title: c.title }))}
+              costPerChapter={CREDIT_COSTS["ghostwriting.chapter"]}
+            />
+
             {book.chapters.length > 0 && (
               <ol className="mt-4 divide-y divide-line">
                 {book.chapters.map((c) => (
@@ -137,6 +146,20 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
               </ol>
             )}
           </section>
+
+          <StoryBibleEditor
+            bookId={book.id}
+            bible={readStoryBible(book.storyBible)}
+            writtenChapters={written.length}
+            buildCost={CREDIT_COSTS["ghostwriting.storyBible"]}
+          />
+          <ContinuityPanel
+            bookId={book.id}
+            report={(book.continuityReport as ContinuityReport | null) ?? null}
+            cost={CREDIT_COSTS["ghostwriting.continuity"]}
+            writtenChapters={written.length}
+            hasBible={!isEmptyBible(readStoryBible(book.storyBible))}
+          />
         </div>
 
         <aside className="space-y-4">

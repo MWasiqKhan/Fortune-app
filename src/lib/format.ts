@@ -9,6 +9,8 @@ export const fmtNum = (n: number) => n.toLocaleString("en-US");
 const JOB_LABELS: Record<string, string> = {
   "ghostwriting.outline": "Book outline",
   "ghostwriting.chapter": "Chapter",
+  "ghostwriting.storyBible": "Story Bible",
+  "ghostwriting.continuity": "Continuity check",
   "editing.proofread": "Proofread",
   "editing.line": "Line edit",
   "editing.developmental": "Dev. feedback",

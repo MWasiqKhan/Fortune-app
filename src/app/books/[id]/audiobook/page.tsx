@@ -5,7 +5,7 @@ import { pageUser } from "@/lib/auth";
 import { readSettings } from "@/lib/book-settings";
 import { CREDIT_COSTS, NARRATOR_VOICES } from "@/lib/config";
 import { fileUrl } from "@/lib/book-files";
-import { narrationCost } from "@/lib/services/audiobook";
+import { narrationCost, narrationSpeed, narrationText } from "@/lib/services/audiobook";
 import { AudiobookStudio } from "./AudiobookStudio";
 
 export default async function AudiobookPage({ params }: PageProps<"/books/[id]/audiobook">) {
@@ -20,6 +20,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
   });
   if (!book) notFound();
   const settings = readSettings(book.settings);
+  const secondsPer1000 = await narrationSpeed();
 
   const chapters = book.chapters.map((c) => {
     const audio = book.files.find((f) => f.chapterId === c.id);
@@ -30,6 +31,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
       title: c.title,
       minutes: Math.max(1, Math.round(c.content.trim().split(/\s+/).length / 155)), // narration ≈ 155 words/min
       cost: narrationCost(c),
+      chars: narrationText(c).length,
       audio: audio ? { url: fileUrl(audio.id), download: fileUrl(audio.id, true), seconds: meta.seconds ?? 0, voice: meta.voice ?? "" } : null,
     };
   });
@@ -55,6 +57,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
           lockedVoice={NARRATOR_VOICES.some((v) => v.id === book.audiobookVoice) ? book.audiobookVoice : null}
           defaultVoice={book.audiobookVoice ?? settings.narratorVoice}
           previewCost={CREDIT_COSTS["audiobook.preview"]}
+          secondsPer1000Chars={secondsPer1000}
         />
       )}
 

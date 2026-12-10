@@ -45,7 +45,10 @@ function normalize(raw: Partial<MarketingKitData>, book: { title: string; author
 }
 
 export async function generateMarketingKit(userId: string, bookId: string) {
-  const book = await getOwnedBook(userId, bookId);
+  const owned = await getOwnedBook(userId, bookId);
+  // Author name from the Manuscript page; if it is not filled in yet, the account name
+  const account = owned.authorName ? null : await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+  const book = { ...owned, authorName: owned.authorName || account?.name || "" };
   const chapters = await db.chapter.findMany({ where: { bookId }, orderBy: { number: "asc" }, select: { number: true, title: true, summary: true } });
   const outline = chapters.map((c) => `${c.number}. ${c.title} — ${c.summary}`).join("\n");
 

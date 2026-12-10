@@ -16,6 +16,7 @@ const APPLY = process.argv.includes("--apply");
 
 function reason(text: string) {
   if (/timed out/i.test(text)) return "timed out";
+  if (/free cover-design limit|daily limit|IMAGE_LIMIT/i.test(text)) return "daily limit reached";
   if (/rate limit|\b429\b|\b413\b|busy/i.test(text)) return "service busy";
   if (/no credit left|insufficient_quota|unavailable|network error|not available|rejected the API key|not set|not configured|no .*provider/i.test(text))
     return "service unavailable";

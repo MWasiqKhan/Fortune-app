@@ -4,9 +4,13 @@ import { pageAdmin } from "@/lib/auth";
 import { daysAgo, fmtDate, fmtMoney, fmtNum, jobLabel } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AdjustCredits } from "./AdjustCredits";
+import { APP_NAME } from "@/lib/brand";
 import { CopyLink, CreateInvite, ToggleInvite } from "./Invites";
 import { chapterEnding, isCompleteChapter } from "@/lib/chapter-check";
 import { dailyLimits, signupMode } from "@/lib/access";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Admin" };
 
 const TABS = ["overview", "users", "jobs", "payments", "invites", "content"] as const;
 
@@ -18,7 +22,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
 
   return (
     <div className="space-y-6">
-      <h1 className="h1">Admin</h1>
+      <h1 className="h1">{APP_NAME} admin</h1>
       <nav className="flex gap-2 overflow-x-auto">
         {TABS.map((t) => (
           <Link key={t} href={`/admin?tab=${t}`} className={`${tab === t ? "btn-primary" : "btn-outline"} capitalize`}>

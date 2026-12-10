@@ -7,6 +7,9 @@ import { fmtDate, fmtNum, jobLabel } from "@/lib/format";
 import { BuyButton } from "@/components/BuyButton";
 import { StatusBadge } from "@/components/StatusBadge";
 import { paymentsMode, renewFakePlanIfDue } from "@/lib/fake-payments";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   let user = await pageUser();

@@ -12,6 +12,8 @@ export const SIGNUP_BONUS_CREDITS = 50;
 export const CREDIT_COSTS = {
   "ghostwriting.outline": 10, // generate a book outline
   "ghostwriting.chapter": 20, // generate (or regenerate) one chapter
+  "ghostwriting.storyBible": 5, // build the Story Bible from already-written chapters (free with a new outline)
+  "ghostwriting.continuity": 5, // AI continuity check of the whole book
   "editing.per1000Words": 5, // editing price per 1,000 words (rounded up)
   "marketing.kit": 15, // full marketing kit
   "publishing.export": 5, // export book to .docx / .md
@@ -102,6 +104,8 @@ export const TYPICAL_BOOK_CREDITS =
 export const PRICE_LIST: { service: string; action: string; cost: string }[] = [
   { service: "Ghostwriting", action: "Book outline", cost: `${CREDIT_COSTS["ghostwriting.outline"]}` },
   { service: "Ghostwriting", action: "Write or rewrite 1 chapter", cost: `${CREDIT_COSTS["ghostwriting.chapter"]}` },
+  { service: "Ghostwriting", action: "Story Bible (free with a new outline; from written chapters)", cost: `${CREDIT_COSTS["ghostwriting.storyBible"]}` },
+  { service: "Ghostwriting", action: "Continuity check of the whole book", cost: `${CREDIT_COSTS["ghostwriting.continuity"]}` },
   { service: "Editing", action: "Proofread, line edit or feedback", cost: `${CREDIT_COSTS["editing.per1000Words"]} per 1,000 words` },
   { service: "Cover design", action: "AI cover (2 designs to choose from)", cost: `${CREDIT_COSTS["design.cover"]}` },
   { service: "Cover design", action: "Upload your own picture", cost: "Free" },

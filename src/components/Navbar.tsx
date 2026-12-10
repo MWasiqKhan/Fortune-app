@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CurrentUser } from "@/lib/auth";
 import { fmtNum } from "@/lib/format";
 import { LogoutButton } from "./LogoutButton";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export function Navbar({ user }: { user: CurrentUser | null }) {
   const links = user
@@ -19,7 +20,10 @@ export function Navbar({ user }: { user: CurrentUser | null }) {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2 font-serif text-lg font-bold">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink text-gold">F</span>
-          <span className="hidden sm:inline">Fortune Publishers</span>
+          <span className="flex flex-col leading-tight">
+            <span className="text-base sm:text-lg">{APP_NAME}</span>
+            <span className="hidden font-sans text-[11px] font-normal tracking-wide text-ink-soft italic min-[380px]:block">{APP_TAGLINE}</span>
+          </span>
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">

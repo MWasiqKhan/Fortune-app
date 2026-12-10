@@ -66,6 +66,9 @@ export function EditingStudio(props: {
 
   const diff = useMemo(() => (result && result.mode !== "developmental" ? diffWords(result.original, result.result) : null), [result]);
   const changes = diff?.filter((p) => p.t !== "=" && p.s.trim()).length ?? 0;
+  // Edits should keep the length: warn if the edited text is more than 10% shorter or longer
+  const editedWords = result && result.mode !== "developmental" ? countWords(result.result) : 0;
+  const lengthChange = result && editedWords ? (editedWords - result.words) / result.words : 0;
 
   return (
     <div className="space-y-6">
@@ -155,6 +158,12 @@ export function EditingStudio(props: {
             )}
             {applied && (
               <p className="mt-2 text-xs text-green-800">Saved into the chapter ✓ The old text is in the chapter&apos;s Version history.</p>
+            )}
+            {Math.abs(lengthChange) > 0.1 && (
+              <p className="mt-3 rounded-lg bg-gold-soft p-2 text-xs">
+                ⚠️ The edited text is {Math.round(Math.abs(lengthChange) * 100)}% {lengthChange < 0 ? "shorter" : "longer"} ({result.words.toLocaleString()} →{" "}
+                {editedWords.toLocaleString()} words). Check that nothing important was {lengthChange < 0 ? "cut" : "added"} before you apply it.
+              </p>
             )}
             <p className="mt-3 text-xs text-ink-soft">Used {result.cost} credits for {result.words.toLocaleString()} words.</p>
           </section>

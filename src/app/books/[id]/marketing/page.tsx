@@ -23,11 +23,13 @@ function Block({ title, copy, children }: { title: string; copy: string; childre
 export default async function MarketingPage({ params }: PageProps<"/books/[id]/marketing">) {
   const user = await pageUser();
   const { id } = await params;
-  const book = await db.book.findFirst({
+  const found = await db.book.findFirst({
     where: { id, userId: user.id },
-    include: { marketingKits: { orderBy: { createdAt: "desc" }, take: 1 } },
+    include: { marketingKits: { orderBy: { createdAt: "desc" }, take: 1 }, _count: { select: { chapters: true } } },
   });
-  if (!book) notFound();
+  if (!found) notFound();
+  // Author name from the Manuscript page, else the account name — never "[Author Name]"
+  const book = { ...found, authorName: found.authorName || user.name || "" };
   const latest = book.marketingKits[0];
   const kit = latest?.data as MarketingKitData | undefined;
 
@@ -52,14 +54,14 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
         <p className="text-sm text-ink-soft">
           {needsLink ? (
             <>
-              <b>Add your book link</b> (e.g. your Amazon page). Until then, posts and emails show <code>{LINK_PLACEHOLDER}</code> where the link goes.
+              <b>Add your book link to fill this in.</b> Posts, ads and emails show <code>{LINK_PLACEHOLDER}</code> where your link (e.g. your Amazon page) goes.
             </>
           ) : (
             "Set it once — every post and email in the kit uses it."
           )}
         </p>
         <BookLinkForm bookId={book.id} initial={book.bookLink} />
-        {!book.authorName && (
+        {!found.authorName && (
           <p className="text-xs text-ink-soft">
             Tip: add the author name on the{" "}
             <Link href={`/books/${book.id}/manuscript`} className="underline">
@@ -74,8 +76,12 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
         <div className="card py-10 text-center muted">
           You&apos;ll get: back-cover blurb · Amazon description · 7 KDP keywords · categories · subtitle ideas · 5 social posts · ad copy · 3-email
           launch sequence.
-          <br />
-          Tip: generate the outline first for a better kit.
+          {book._count.chapters === 0 && (
+            <>
+              <br />
+              Tip: generate the outline first for a better kit.
+            </>
+          )}
         </div>
       ) : (
         <>

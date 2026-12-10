@@ -49,6 +49,7 @@ export function refundReason(err: unknown): string {
     }
   }
   if (err instanceof JobTimeoutError) return "timed out";
+  if (err instanceof AppError && (err.code === "IMAGE_LIMIT" || err.code === "DAILY_LIMIT")) return "daily limit reached";
   if (err instanceof AppError && err.status === 429) return "service busy";
   return "failed";
 }

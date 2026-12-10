@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -11,11 +11,38 @@ type Chapter = {
   title: string;
   minutes: number;
   cost: number;
+  chars: number;
   audio: { url: string; download: string; seconds: number; voice: string } | null;
 };
 
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const sum = (list: Chapter[]) => list.reduce((n, c) => n + c.cost, 0);
+const fmtDuration = (s: number) => (s < 90 ? `${Math.max(10, Math.round(s / 10) * 10)} sec` : `${Math.round((s / 60) * 2) / 2} min`.replace(".5", "½"));
+
+/** Live progress for one chapter: elapsed time against the estimate, so the page never looks frozen. */
+function NarrationProgress({ label, estimate }: { label: string; estimate: number }) {
+  const [started] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const elapsed = Math.floor((now - started) / 1000);
+  const pct = Math.min(95, Math.round((elapsed / estimate) * 100));
+  const over = elapsed > estimate;
+  return (
+    <div className="rounded-lg bg-paper p-3 text-sm">
+      <p>
+        🎙️ {label} — {fmtTime(elapsed)} so far
+        {over ? " · taking a little longer than usual, still working…" : ` · about ${fmtDuration(estimate - elapsed)} left`}
+      </p>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
+        <div className={`h-full rounded-full bg-gold transition-all duration-1000 ${over ? "animate-pulse" : ""}`} style={{ width: `${over ? 95 : pct}%` }} />
+      </div>
+      <p className="mt-1 text-xs text-ink-soft">Keep this page open. Long chapters take a few minutes.</p>
+    </div>
+  );
+}
 
 export function AudiobookStudio(props: {
   bookId: string;
@@ -25,12 +52,16 @@ export function AudiobookStudio(props: {
   lockedVoice: string | null;
   defaultVoice: string;
   previewCost: number;
+  /** Measured narration speed (seconds per 1,000 characters) for the time estimate. */
+  secondsPer1000Chars: number;
 }) {
   const router = useRouter();
   const [voice, setVoice] = useState(props.defaultVoice);
   const [sample, setSample] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null); // chapter id, "sample", "all" or "switch"
   const [progress, setProgress] = useState("");
+  const [current, setCurrent] = useState<{ chapter: Chapter; label: string } | null>(null);
+  const estimate = (ch: Chapter) => Math.max(20, Math.round((ch.chars / 1000) * props.secondsPer1000Chars));
   const [error, setError] = useState("");
 
   const label = (id: string | null | undefined) => props.voices.find((v) => v.id === id)?.label ?? "";
@@ -71,15 +102,18 @@ export function AudiobookStudio(props: {
   async function narrateList(list: Chapter[], doneText: string) {
     setError("");
     try {
+      setProgress("");
       for (const [i, ch] of list.entries()) {
-        setProgress(`Narrating chapter ${ch.number} (${i + 1} of ${list.length})…`);
+        setCurrent({ chapter: ch, label: list.length > 1 ? `Narrating chapter ${ch.number} (${i + 1} of ${list.length})` : `Narrating chapter ${ch.number}` });
         await api(`/api/chapters/${ch.id}/narrate`, { voice });
         router.refresh();
       }
+      setCurrent(null);
       setProgress(doneText);
     } catch (e) {
       setError((e as Error).message);
       setProgress("");
+      setCurrent(null);
     } finally {
       setWorking(null);
     }
@@ -93,7 +127,8 @@ export function AudiobookStudio(props: {
   }
 
   async function narrateAll(list: Chapter[]) {
-    if (!confirm(`Narrate ${list.length} chapter${list.length === 1 ? "" : "s"} for ${sum(list)} credits? Keep this page open — it takes about 1 minute per chapter.`)) return;
+    const time = fmtDuration(list.reduce((n, c) => n + estimate(c), 0));
+    if (!confirm(`Narrate ${list.length} chapter${list.length === 1 ? "" : "s"} for ${sum(list)} credits? Keep this page open — it takes about ${time} in total.`)) return;
     setWorking("all");
     await narrateList(list, "All chapters narrated ✓");
   }
@@ -108,16 +143,15 @@ export function AudiobookStudio(props: {
       setWorking(null);
       return;
     }
-    await narrateList(props.chapters, `All chapters narrated by ${label(voice)} ✓`);
+    await narrateList(narrated, `All narrated chapters now use ${label(voice)} ✓`);
   }
 
   return (
     <div className="space-y-6">
       <section className="card flex flex-wrap items-center justify-between gap-3 border-gold bg-gold-soft">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-ink-soft uppercase">Narrator of this audiobook</p>
           {locked ? (
-            <p className="font-serif text-xl font-bold">🎙️ {label(locked)}</p>
+            <p className="font-serif text-xl font-bold">🎙️ Your audiobook narrator: {label(locked)}</p>
           ) : (
             <p className="text-sm">
               Not chosen yet — the first chapter you narrate sets the narrator for the whole audiobook (selected: <b>{label(voice)}</b>).
@@ -150,17 +184,17 @@ export function AudiobookStudio(props: {
 
         {switching && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm">
-            <p className="font-semibold text-red-800">This will make your audiobook use different voices.</p>
+            <p className="font-semibold text-red-800">Use {label(voice)} for the whole audiobook?</p>
             <p className="mt-1 text-red-800">
-              {narrated.length} chapter{narrated.length === 1 ? " is" : "s are"} narrated by <b>{label(locked)}</b>. Re-narrate all{" "}
-              {props.chapters.length} chapters with <b>{label(voice)}</b>? ({sum(props.chapters)} credits)
+              One audiobook should have one narrator. The {narrated.length} chapter{narrated.length === 1 ? "" : "s"} already narrated by{" "}
+              <b>{label(locked)}</b> will be redone with <b>{label(voice)}</b> ({sum(narrated)} credits).
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button className="btn-primary py-2" onClick={switchAndRenarrate} disabled={working !== null}>
-                {working === "switch" ? "Working…" : `Re-narrate all with ${label(voice)} · ${sum(props.chapters)} cr`}
+                {working === "switch" ? "Working…" : `Re-narrate all · ${sum(narrated)} cr`}
               </button>
               <button className="btn-outline py-2" onClick={() => setVoice(locked!)} disabled={working !== null}>
-                Cancel — keep {label(locked)}
+                Cancel
               </button>
             </div>
           </div>
@@ -197,6 +231,7 @@ export function AudiobookStudio(props: {
             </button>
           </div>
         )}
+        {current && <NarrationProgress key={current.chapter.id} label={current.label} estimate={estimate(current.chapter)} />}
         {progress && <p className="rounded-lg bg-paper p-2 text-sm">{progress}</p>}
         <ErrorNote message={error} />
 
@@ -212,7 +247,7 @@ export function AudiobookStudio(props: {
                   <p className={`text-xs ${different ? "text-red-700" : "text-ink-soft"}`}>
                     {ch.audio
                       ? `🎧 ${fmtTime(ch.audio.seconds)} · ${label(ch.audio.voice)}${different ? " — different voice, please redo" : ""}`
-                      : `≈ ${ch.minutes} min of audio · ${ch.cost} credits`}
+                      : `≈ ${ch.minutes} min of audio · ${ch.cost} credits · takes ≈ ${fmtDuration(estimate(ch))}`}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -227,7 +262,7 @@ export function AudiobookStudio(props: {
                     onClick={() => narrateOne(ch)}
                     disabled={working !== null || switching}
                   >
-                    {working === ch.id ? "Narrating… (~1 min)" : ch.audio ? `↻ Redo · ${ch.cost} cr` : `Narrate · ${ch.cost} cr`}
+                    {working === ch.id ? "Narrating…" : ch.audio ? `↻ Redo · ${ch.cost} cr` : `Narrate · ${ch.cost} cr`}
                   </button>
                 </div>
               </li>

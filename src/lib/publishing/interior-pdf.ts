@@ -40,7 +40,7 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
     bufferPages: true,
     autoFirstPage: false,
     font: fontPath(font.regular),
-    info: { Title: book.title, Author: book.author, Subject: book.subtitle, Creator: "Fortune Publishers" },
+    info: { Title: book.title, Author: book.author, Subject: book.subtitle, Creator: book.settings.publisherName || book.author },
   });
   const out = collect(doc);
   doc.registerFont("body", fontPath(font.regular));

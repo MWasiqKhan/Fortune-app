@@ -4,6 +4,9 @@ import { CREDIT_COSTS, EDITING_MAX_WORDS } from "@/lib/config";
 import { EDIT_MODES } from "@/lib/services/prompts";
 import { countWords } from "@/lib/services/editing";
 import { EditingStudio } from "./EditingStudio";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Editing studio" };
 
 export default async function EditingPage({ searchParams }: PageProps<"/editing">) {
   const user = await pageUser();

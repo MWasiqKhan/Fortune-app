@@ -80,16 +80,18 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     author: book.authorName,
     settings,
     chapters: book.chapters.map((c) => ({ number: c.number, title: c.title, content: c.content })),
-    blurb: backCoverBlurb(book, settings, kit),
+    blurb: stripMarkdown(backCoverBlurb(book, settings, kit)),
     cover,
   };
 }
 
-/** Split chapter text into paragraphs. Lines like "***" or "* * *" become scene breaks. */
+/** Split chapter text into paragraphs (markdown removed). Lines like "***" or "* * *" become scene breaks. */
 export function toParagraphs(text: string): { kind: "p" | "break"; text: string }[] {
   return text
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s*\n\s*/g, " ").trim())
     .filter(Boolean)
-    .map((p) => (/^([*#~-]\s*){3,}$/.test(p) ? { kind: "break" as const, text: "* * *" } : { kind: "p" as const, text: p }));
+    // Markdown like *Title* or **bold** must never be printed in the book
+    .map((p) => (/^([*#~-]\s*){3,}$/.test(p) ? { kind: "break" as const, text: "* * *" } : { kind: "p" as const, text: stripMarkdown(p).trim() }))
+    .filter((p) => p.text);
 }

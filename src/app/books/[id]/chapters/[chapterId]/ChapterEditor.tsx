@@ -130,13 +130,16 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
       {notice && !error && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
 
       <div className="card">
-        <div className="mb-2 flex items-center justify-between">
+        {/* Save sits ABOVE the text (and again below it) — never floating over the words */}
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
           <span className="text-sm font-semibold">Chapter text</span>
-          <span className="text-xs text-ink-soft">
-            {!streaming && content.trim() && !isCompleteChapter(content) && (
-              <span className="mr-2 text-red-700">⚠ Last sentence is not finished</span>
-            )}
-            {words.toLocaleString()} words
+          <span className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+            {!streaming && content.trim() && !isCompleteChapter(content) && <span className="text-red-700">⚠ Last sentence is not finished</span>}
+            <span>{words.toLocaleString()} words</span>
+            {dirty && !streaming && <span>· Unsaved changes</span>}
+            <button className="btn-primary py-1.5" onClick={save} disabled={!dirty || saving || streaming}>
+              {saving ? "Saving…" : "Save (free)"}
+            </button>
           </span>
         </div>
         <textarea
@@ -151,7 +154,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
           className="input prose-book min-h-[50vh]"
           placeholder="Click “Generate chapter”, or write your own text here."
         />
-        <div className="sticky bottom-3 mt-3 flex flex-wrap items-center justify-end gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
           {dirty && !streaming && <span className="text-xs text-ink-soft">Unsaved changes</span>}
           <button className="btn-primary" onClick={save} disabled={!dirty || saving || streaming}>
             {saving ? "Saving…" : "Save (free)"}

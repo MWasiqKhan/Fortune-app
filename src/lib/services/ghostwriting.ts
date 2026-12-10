@@ -8,9 +8,20 @@ import { AIError, generateJSON, generateText, streamText, type StreamEnd } from 
 import { completeJob, failJob, jobFailedError, runJob, startJob } from "../jobs";
 import { AppError } from "../errors";
 import { userMessage } from "../user-errors";
-import { isCompleteChapter, lastSentenceEnd, stripTitleLine } from "../chapter-check";
+import { isCompleteChapter, lastSentenceEnd, stripTitleLine, trimRepeatedOpening } from "../chapter-check";
+import { EMPTY_BIBLE, isEmptyBible, mergeNewEntities, readStoryBible, STORY_BIBLE_JSON_SCHEMA, type StoryCharacter, type StoryPlace } from "../story-bible";
 import { saveChapterVersion } from "../chapter-versions";
-import { chapterPrompt, continuationPrompt, GHOSTWRITER_SYSTEM, OUTLINE_SCHEMA, outlinePrompt, recapPrompt } from "./prompts";
+import {
+  chapterPrompt,
+  continuationPrompt,
+  GHOSTWRITER_SYSTEM,
+  NEW_ENTITIES_SCHEMA,
+  newEntitiesPrompt,
+  OUTLINE_SCHEMA,
+  outlinePrompt,
+  recapPrompt,
+  storyBibleFromChaptersPrompt,
+} from "./prompts";
 
 export const bookInput = z.object({
   title: z.string().trim().min(1).max(200),
@@ -35,13 +46,20 @@ export async function generateOutline(userId: string, bookId: string, chapterCou
   return runJob(
     { userId, bookId, type: "ghostwriting.outline", cost, description: `Outline: ${book.title}`, input: { chapterCount: count } },
     async () => {
-      const { data, provider } = await generateJSON<{ chapters: { title: string; summary: string }[] }>({
+      const { data, provider } = await generateJSON<{ storyBible?: unknown; chapters: { title: string; summary: string }[] }>({
         system: GHOSTWRITER_SYSTEM,
         prompt: outlinePrompt(book, count),
         schema: OUTLINE_SCHEMA,
+        maxTokens: 12000,
       });
       const chapters = (data.chapters ?? []).filter((c) => c?.title);
       if (chapters.length === 0) throw new AppError("The AI returned an empty outline. Your credits were refunded.", 502);
+
+      // The Story Bible comes with the outline (no extra cost). If the author already has one, keep
+      // every existing entry exactly and only add new names (marked "added by AI").
+      const fresh = readStoryBible(data.storyBible) ?? EMPTY_BIBLE;
+      const existing = readStoryBible(book.storyBible);
+      const storyBible = existing && !isEmptyBible(existing) ? mergeNewEntities(existing, fresh).bible : fresh;
 
       // Replace the old outline (and its chapters) with the new one.
       await db.$transaction([
@@ -54,11 +72,81 @@ export async function generateOutline(userId: string, bookId: string, chapterCou
             summary: String(c.summary ?? "").slice(0, 2000),
           })),
         }),
-        db.book.update({ where: { id: bookId }, data: { status: "outlined" } }),
+        db.book.update({ where: { id: bookId }, data: { status: "outlined", storyBible } }),
       ]);
       return { result: chapters.length, provider, preview: chapters.map((c) => c.title).join(" | ") };
     },
   );
+}
+
+/**
+ * For books written before the Story Bible existed (or after the author cleared it):
+ * read the written chapters and build the Story Bible from them. Costs credits.
+ */
+export async function buildStoryBibleFromChapters(userId: string, bookId: string) {
+  const book = await getOwnedBook(userId, bookId);
+  const chapters = await db.chapter.findMany({
+    where: { bookId, NOT: { content: "" } },
+    orderBy: { number: "asc" },
+    select: { number: true, title: true, content: true },
+  });
+  if (chapters.length === 0) throw new AppError("Write at least one chapter first — or generate the outline, which creates the Story Bible.");
+  // Keep the request a sensible size: up to ~12,000 characters per chapter, ~150,000 in total.
+  const perChapter = Math.min(12000, Math.floor(150000 / chapters.length));
+
+  return runJob(
+    {
+      userId,
+      bookId,
+      type: "ghostwriting.storyBible",
+      cost: CREDIT_COSTS["ghostwriting.storyBible"],
+      description: `Story Bible: ${book.title}`,
+      input: { chapters: chapters.length },
+    },
+    async () => {
+      const { data, provider } = await generateJSON<unknown>({
+        prompt: storyBibleFromChaptersPrompt(
+          book,
+          chapters.map((c) => ({ number: c.number, title: c.title, text: c.content.slice(0, perChapter) })),
+        ),
+        schema: STORY_BIBLE_JSON_SCHEMA,
+        temperature: 0.2,
+        maxTokens: 8000,
+      });
+      const bible = readStoryBible(data);
+      if (!bible || isEmptyBible(bible)) throw new AIError("Story Bible was empty", "BAD_OUTPUT", provider);
+      await db.book.update({ where: { id: bookId }, data: { storyBible: bible } });
+      return { result: bible, provider, preview: `${bible.characters.length} characters, ${bible.places.length} places` };
+    },
+  );
+}
+
+/**
+ * After a chapter is written: add NEW named characters / places to the Story Bible (marked
+ * "added by AI" so the author can review them). Free and best-effort.
+ */
+export async function addNewNamesToBible(chapterId: string) {
+  const ch = await db.chapter.findUnique({ where: { id: chapterId }, select: { number: true, title: true, content: true, bookId: true, book: { select: { storyBible: true } } } });
+  const bible = readStoryBible(ch?.book.storyBible);
+  if (!ch?.content.trim() || !bible) return; // no Story Bible yet → nothing to keep consistent
+  try {
+    const { data } = await generateJSON<{ characters?: StoryCharacter[]; places?: StoryPlace[] }>({
+      prompt: newEntitiesPrompt(bible, ch),
+      schema: NEW_ENTITIES_SCHEMA,
+      temperature: 0.1,
+      maxTokens: 3000,
+    });
+    // Re-read inside a transaction: the author may have edited the Story Bible meanwhile.
+    await db.$transaction(async (tx) => {
+      const book = await tx.book.findUniqueOrThrow({ where: { id: ch.bookId }, select: { storyBible: true } });
+      const current = readStoryBible(book.storyBible);
+      if (!current) return;
+      const { bible: merged, added } = mergeNewEntities(current, data);
+      if (added) await tx.book.update({ where: { id: ch.bookId }, data: { storyBible: merged } });
+    });
+  } catch (e) {
+    console.warn(`[ghostwriting] new names for chapter ${chapterId} failed:`, (e as Error).message);
+  }
 }
 
 const contentHash = (text: string) => createHash("sha1").update(text).digest("hex");
@@ -151,7 +239,11 @@ export async function streamChapter(userId: string, chapterId: string, instructi
   }
 
   // Make the recap for the next chapter once the response is finished (free, best-effort).
-  after(() => ensureRecap(chapter.id).then(() => undefined));
+  // …and add any new names from this chapter to the Story Bible.
+  after(async () => {
+    await ensureRecap(chapter.id);
+    await addNewNamesToBible(chapter.id);
+  });
 
   const encoder = new TextEncoder();
   let clientGone = false;
@@ -219,7 +311,13 @@ export async function streamChapter(userId: string, chapterId: string, instructi
           stream = cont.stream;
         }
 
-        const final = stripTitleLine(text, chapter.title, chapter.number);
+        let final = stripTitleLine(text, chapter.title, chapter.number);
+        // The AI sometimes starts by repeating the previous chapter's last lines — cut them off.
+        if (prev?.number === chapter.number - 1) {
+          const t = trimRepeatedOpening(final, prev.content);
+          if (t.trimmed) console.warn(`[ghostwriting] chapter ${chapter.id}: removed an opening that repeated chapter ${prev.number}`);
+          final = t.text;
+        }
         if (!final) throw new AIError("Empty chapter", "BAD_OUTPUT");
         if (final !== shown.trim()) reset(final);
 

@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { z } from "zod";
 import { bookInput, getOwnedBook } from "@/lib/services/ghostwriting";
 import { readSettings, settingsInput } from "@/lib/book-settings";
+import { storyBibleSchema } from "@/lib/story-bible";
 
 export const GET = route(async (_req: Request, ctx: RouteContext<"/api/books/[id]">) => {
   const user = await requireUser();
@@ -26,6 +27,8 @@ const patchInput = bookInput.partial().extend({
   // Store link used in marketing texts. Empty = not set yet.
   bookLink: z.union([z.literal(""), z.url({ protocol: /^https?$/, message: "Enter a full link starting with https://" })]).optional(),
   settings: settingsInput.optional(),
+  // The author edits the Story Bible on the book page (names, places, facts)
+  storyBible: storyBibleSchema.optional(),
 });
 
 export const PATCH = route(async (req: Request, ctx: RouteContext<"/api/books/[id]">) => {

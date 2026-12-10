@@ -33,7 +33,7 @@ export async function generateCoverArt(userId: string, bookId: string, opts: { s
       bookId,
       type: "design.cover",
       cost: CREDIT_COSTS["design.cover"],
-      description: `${opts.mode === "full" ? "AI cover" : "Cover artwork"}: ${book.title}`,
+      description: opts.mode === "full" ? "AI cover" : "AI cover artwork",
       input: { style: style.id, extra: opts.extra, mode: opts.mode },
     },
     async () => {

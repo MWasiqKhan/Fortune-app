@@ -127,6 +127,9 @@ model Book {
   bookLink       String  @default("") // store link (e.g. Amazon) used in marketing texts
   audiobookVoice String? // the ONE narrator of this book's audiobook (set by the first narrated chapter)
 
+  storyBible       Json? // characters, places, key facts, tone, point of view (see src/lib/story-bible.ts)
+  continuityReport Json? // latest "Check continuity" result (see src/lib/services/continuity.ts)
+
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   chapters      Chapter[]
   jobs          Job[]

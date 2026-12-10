@@ -89,7 +89,7 @@ export async function refundJob(jobId: string, reason: string) {
       type: "REFUND",
       planDelta: -spend.planAmount,
       topupDelta: -spend.topupAmount,
-      description: `Refund: ${spend.description} (${reason})`.slice(0, 250),
+      description: `Refund: ${shortText(spend.description, 120)} (${shortText(reason, 40)})`,
       jobId,
     });
   });
@@ -142,4 +142,12 @@ export async function adminAdjust(userId: string, amount: number, note: string, 
     const fromPlan = Math.min(user.planCredits, remove);
     return move(tx, { userId, type: "ADMIN_ADJUST", planDelta: -fromPlan, topupDelta: -(remove - fromPlan), description });
   });
+}
+
+/** Shorten text at a word boundary ("…" added) — ledger lines must never be cut mid-word. */
+function shortText(s: string, max: number) {
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.:;—-]+$/, "")}…`;
 }

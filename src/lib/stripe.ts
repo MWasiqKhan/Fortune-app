@@ -1,4 +1,5 @@
 import "server-only";
+import { APP_NAME } from "./brand";
 import Stripe from "stripe";
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
@@ -59,7 +60,7 @@ export async function createCheckout(user: CurrentUser, kind: "plan" | "topup", 
             currency: "usd",
             unit_amount: Math.round(plan.priceUsd * 100),
             recurring: { interval: "month" },
-            product_data: { name: `Fortune Publishers ${plan.name} — ${plan.monthlyCredits} credits/month` },
+            product_data: { name: `${APP_NAME} ${plan.name} — ${plan.monthlyCredits} credits/month` },
           },
         },
       ],

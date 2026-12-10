@@ -18,9 +18,9 @@ function toMarkdown(title: string, chapters: { number: number; title: string; co
   return [`# ${title}`, "", ...chapters.flatMap((c) => [`## Chapter ${c.number}: ${c.title}`, "", c.content.trim(), ""])].join("\n");
 }
 
-async function toDocx(book: { title: string; genre: string }, chapters: { number: number; title: string; content: string }[]) {
+async function toDocx(book: { title: string; genre: string; authorName: string }, chapters: { number: number; title: string; content: string }[]) {
   const doc = new Document({
-    creator: "Fortune Publishers",
+    creator: book.authorName || "Author",
     title: book.title,
     styles: { default: { document: { run: { font: "Georgia", size: 24 } } } },
     sections: [
