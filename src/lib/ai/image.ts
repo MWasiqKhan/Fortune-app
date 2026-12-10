@@ -111,3 +111,71 @@ export async function generateImage(req: ImageRequest): Promise<{ data: Uint8Arr
   }
   throw lastError;
 }
+
+export type ImageProbe = {
+  provider: string;
+  configured: boolean;
+  model: string;
+  endpoint: string;
+  status: number | null;
+  ok: boolean;
+  seconds: number;
+  /** Raw provider answer (admin only). Keys are never included. */
+  raw: string;
+};
+
+/**
+ * ADMIN DIAGNOSTIC: one small real image request per provider in IMAGE_PROVIDERS order, with the
+ * current settings, returning the raw HTTP status + body. Shows the real reason when covers fail.
+ * Costs about one low-quality image on paid providers.
+ */
+export async function probeImageProviders(): Promise<{ order: string[]; probes: ImageProbe[] }> {
+  const order = (process.env.IMAGE_PROVIDERS || "openai,cloudflare").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const probes: ImageProbe[] = [];
+  const prompt = "A small red apple on a plain white table, simple illustration. No text.";
+  for (const id of order) {
+    const started = Date.now();
+    const done = (p: Omit<ImageProbe, "seconds">) => probes.push({ ...p, seconds: Math.round((Date.now() - started) / 100) / 10 });
+    if (id === "openai") {
+      const model = process.env.OPENAI_IMAGE_MODEL || "gpt-image-2";
+      const endpoint = `${process.env.OPENAI_BASE_URL || "https://api.openai.com/v1"}/images/generations`;
+      if (!process.env.OPENAI_API_KEY) {
+        done({ provider: id, configured: false, model, endpoint, status: null, ok: false, raw: "OPENAI_API_KEY is not set in this environment." });
+        continue;
+      }
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+          body: JSON.stringify({ model, prompt, size: "1024x1024", quality: "low", n: 1 }),
+        });
+        const text = await res.text();
+        done({ provider: id, configured: true, model, endpoint, status: res.status, ok: res.ok, raw: res.ok ? `OK — image received (${text.length.toLocaleString()} bytes of JSON)` : text.slice(0, 3000) });
+      } catch (e) {
+        done({ provider: id, configured: true, model, endpoint, status: null, ok: false, raw: `Network error: ${(e as Error).message}` });
+      }
+    } else if (id === "cloudflare") {
+      const model = (process.env.CLOUDFLARE_IMAGE_MODEL || CF_DEFAULT_MODELS).split(",")[0].trim();
+      const endpoint = `https://api.cloudflare.com/client/v4/accounts/<account>/ai/run/${model}`;
+      if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.CLOUDFLARE_API_TOKEN) {
+        done({ provider: id, configured: false, model, endpoint, status: null, ok: false, raw: "CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN is not set." });
+        continue;
+      }
+      try {
+        const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+          body: JSON.stringify(cfInput(model, { prompt, orientation: "square" })),
+        });
+        const type = res.headers.get("content-type") ?? "";
+        const raw = type.startsWith("image/") ? `OK — ${type} image received` : (await res.text()).slice(0, 3000);
+        done({ provider: id, configured: true, model, endpoint, status: res.status, ok: res.ok, raw: res.ok && !type.startsWith("image/") ? `OK — ${raw.slice(0, 200)}…` : raw });
+      } catch (e) {
+        done({ provider: id, configured: true, model, endpoint, status: null, ok: false, raw: `Network error: ${(e as Error).message}` });
+      }
+    } else {
+      done({ provider: id, configured: false, model: "", endpoint: "", status: null, ok: false, raw: `Unknown provider "${id}" in IMAGE_PROVIDERS.` });
+    }
+  }
+  return { order, probes };
+}

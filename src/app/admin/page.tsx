@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { AdjustCredits } from "./AdjustCredits";
 import { APP_NAME } from "@/lib/brand";
 import { CopyLink, CreateInvite, ToggleInvite } from "./Invites";
+import { ImageProviderTest } from "./ImageTest";
 import { chapterEnding, isCompleteChapter } from "@/lib/chapter-check";
 import { dailyLimits, signupMode } from "@/lib/access";
 import type { Metadata } from "next";
@@ -67,6 +68,7 @@ async function Overview() {
 
   return (
     <div className="space-y-6">
+      <ImageProviderTest />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="card">
