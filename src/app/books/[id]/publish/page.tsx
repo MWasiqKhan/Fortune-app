@@ -1,0 +1,195 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { pageUser } from "@/lib/auth";
+import { readSettings } from "@/lib/book-settings";
+import { CREDIT_COSTS, TRIM_SIZES } from "@/lib/config";
+import { fileUrl } from "@/lib/book-files";
+import { fmtDate } from "@/lib/format";
+import type { MarketingKitData } from "@/lib/services/prompts";
+import { KDP_MIN_PAGES } from "@/lib/services/publishing";
+import { CopyButton } from "../marketing/MarketingClient";
+import { BuildFilesButton } from "./BuildFilesButton";
+
+type FileMeta = { pageCount?: number; trimLabel?: string; coverWidthIn?: number; coverHeightIn?: number; spineIn?: number };
+
+function Row({ label, value, copy = true }: { label: string; value: string; copy?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-line py-2 last:border-0">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold text-ink-soft">{label}</p>
+        <p className="text-sm break-words whitespace-pre-wrap">{value || <span className="text-ink-soft">—</span>}</p>
+      </div>
+      {copy && value && <CopyButton text={value} small />}
+    </div>
+  );
+}
+
+export default async function PublishPage({ params }: PageProps<"/books/[id]/publish">) {
+  const user = await pageUser();
+  const { id } = await params;
+  const book = await db.book.findFirst({
+    where: { id, userId: user.id },
+    include: {
+      chapters: { select: { content: true } },
+      files: { where: { kind: { in: ["epub", "interior_pdf", "print_cover_pdf"] } } },
+      marketingKits: { orderBy: { createdAt: "desc" }, take: 1 },
+    },
+  });
+  if (!book) notFound();
+
+  const settings = readSettings(book.settings);
+  const kit = book.marketingKits[0]?.data as MarketingKitData | undefined;
+  const written = book.chapters.filter((c) => c.content.trim()).length;
+  const file = (kind: string) => book.files.find((f) => f.kind === kind);
+  const epub = file("epub");
+  const interior = file("interior_pdf");
+  const coverPdf = file("print_cover_pdf");
+  const meta = (interior?.meta ?? {}) as FileMeta;
+  const base = `/books/${book.id}`;
+
+  const checks = [
+    { ok: written > 0, text: `${written} of ${book.chapters.length} chapters written`, fix: base, warn: written < book.chapters.length },
+    { ok: Boolean(book.authorName), text: book.authorName ? `Author: ${book.authorName}` : "Author name missing", fix: `${base}/manuscript` },
+    { ok: Boolean(book.coverFileId), text: book.coverFileId ? "Cover ready" : "No cover yet (files still work, but you need one to publish)", fix: `${base}/cover`, soft: true },
+    { ok: Boolean(kit), text: kit ? "Marketing kit ready (description & keywords)" : "No marketing kit yet — needed for the Amazon description", fix: `${base}/marketing`, soft: true },
+  ];
+  const canBuild = written > 0 && Boolean(book.authorName);
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <Link href={base} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
+        <h1 className="h1 mt-2">Publish your book</h1>
+        <p className="muted">We build the exact files Amazon KDP (and other stores) ask for. Then you upload them yourself — it takes about 20 minutes.</p>
+      </div>
+
+      <section className="card">
+        <h2 className="font-serif text-lg font-bold">1. Check</h2>
+        <ul className="mt-3 space-y-2 text-sm">
+          {checks.map((c) => (
+            <li key={c.text} className="flex items-center justify-between gap-3">
+              <span>
+                {c.ok && !c.warn ? "✅" : c.ok || c.soft ? "⚠️" : "❌"} {c.text}
+              </span>
+              {(!c.ok || c.warn) && <Link href={c.fix} className="text-xs font-semibold underline">Fix</Link>}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-lg font-bold">2. Build the files</h2>
+            <p className="muted">
+              Ebook (EPUB) + paperback interior PDF + paperback cover PDF · {CREDIT_COSTS["publishing.epubPdf"]} credits. Build again after any change.
+            </p>
+          </div>
+          <BuildFilesButton bookId={book.id} cost={CREDIT_COSTS["publishing.epubPdf"]} disabled={!canBuild} again={Boolean(epub)} />
+        </div>
+
+        {epub && interior && coverPdf && (
+          <>
+            <p className="text-xs text-ink-soft">
+              Built {fmtDate(epub.createdAt)} · {meta.pageCount} pages · {meta.trimLabel ?? TRIM_SIZES[settings.trimSize].label}
+            </p>
+            {meta.pageCount !== undefined && meta.pageCount < KDP_MIN_PAGES && (
+              <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+                Your paperback has only {meta.pageCount} pages — Amazon needs at least {KDP_MIN_PAGES}. The ebook is fine.
+              </p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-line p-4">
+                <p className="font-semibold">📱 Ebook (Kindle, Apple, Kobo, Google)</p>
+                <p className="text-xs text-ink-soft">EPUB file — upload as the &quot;manuscript&quot; for a Kindle eBook.</p>
+                <a href={fileUrl(epub.id, true)} className="btn-primary mt-3 w-full">Download EPUB</a>
+              </div>
+              <div className="rounded-xl border border-line p-4">
+                <p className="font-semibold">📖 Paperback interior</p>
+                <p className="text-xs text-ink-soft">Print-ready PDF, fonts embedded, no bleed.</p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <a href={fileUrl(interior.id)} target="_blank" rel="noreferrer" className="btn-outline">Preview</a>
+                  <a href={fileUrl(interior.id, true)} className="btn-primary">Download</a>
+                </div>
+              </div>
+              <div className="rounded-xl border border-line p-4">
+                <p className="font-semibold">🎨 Paperback cover (full wrap)</p>
+                <p className="text-xs text-ink-soft">
+                  Back + spine + front, {meta.coverWidthIn?.toFixed(3)}&quot; × {meta.coverHeightIn?.toFixed(3)}&quot; incl. bleed, spine {meta.spineIn?.toFixed(3)}&quot;.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <a href={fileUrl(coverPdf.id)} target="_blank" rel="noreferrer" className="btn-outline">Preview</a>
+                  <a href={fileUrl(coverPdf.id, true)} className="btn-primary">Download</a>
+                </div>
+              </div>
+              <div className="rounded-xl border border-line p-4">
+                <p className="font-semibold">🖼️ Ebook cover (JPG)</p>
+                <p className="text-xs text-ink-soft">1600 × 2560 px — upload as the Kindle eBook cover.</p>
+                {book.coverFileId ? (
+                  <a href={fileUrl(book.coverFileId, true)} className="btn-primary mt-3 w-full">Download cover</a>
+                ) : (
+                  <Link href={`${base}/cover`} className="btn-outline mt-3 w-full">Make a cover first</Link>
+                )}
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <h2 className="font-serif text-lg font-bold">3. Book details for Amazon (copy & paste)</h2>
+        <div className="mt-2">
+          <Row label="Title" value={book.title} />
+          <Row label="Subtitle" value={book.subtitle} />
+          <Row label="Author" value={book.authorName} />
+          <Row label="Description (paste into KDP's description box)" value={kit?.amazonDescription ?? ""} />
+          <Row label="7 keywords (one per box)" value={kit?.keywords.join("\n") ?? ""} />
+          <Row label="Categories (suggested)" value={kit?.categories?.join("\n") ?? ""} />
+          <Row label="Language" value="English" copy={false} />
+          <Row label="Paperback trim size" value={`${TRIM_SIZES[settings.trimSize].label} · white paper · no bleed · matte or glossy cover`} copy={false} />
+          <Row label="Suggested ebook price" value="$2.99 – $9.99 (Amazon pays 70% royalty in this range)" copy={false} />
+        </div>
+        {!kit && (
+          <Link href={`${base}/marketing`} className="btn-outline mt-3">Generate the marketing kit for description & keywords</Link>
+        )}
+      </section>
+
+      <section className="card space-y-4 text-sm">
+        <h2 className="font-serif text-lg font-bold">4. Upload to Amazon KDP — step by step</h2>
+        <div>
+          <p className="font-semibold">Kindle eBook</p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5">
+            <li>Go to <a href="https://kdp.amazon.com" target="_blank" rel="noreferrer" className="underline">kdp.amazon.com</a> and sign in (or create a free account; add your tax and bank details once).</li>
+            <li>Click <b>+ Create</b> → <b>Kindle eBook</b>.</li>
+            <li><b>Details:</b> paste the title, subtitle, author, description, 7 keywords and pick categories from section 3.</li>
+            <li><b>Content:</b> upload the <b>EPUB</b> as the manuscript and the <b>cover JPG</b> as the cover. Use the Kindle previewer to check it.</li>
+            <li>
+              <b>AI disclosure:</b> KDP asks whether AI was used. Answer honestly — say <b>yes</b> for AI-generated text, images or translations.
+            </li>
+            <li><b>Pricing:</b> choose 70% royalty and a price between $2.99 and $9.99. Click <b>Publish</b>. It usually goes live within 72 hours.</li>
+          </ol>
+        </div>
+        <div>
+          <p className="font-semibold">Paperback</p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5">
+            <li>On your KDP Bookshelf, next to the ebook click <b>+ Create paperback</b> (details are copied over).</li>
+            <li>ISBN: choose <b>Get a free KDP ISBN</b> (or enter your own).</li>
+            <li>Print options: <b>{TRIM_SIZES[settings.trimSize].label}</b>, <b>white paper</b>, <b>no bleed</b>, cover finish of your choice.</li>
+            <li>Upload the <b>interior PDF</b> as the manuscript and choose <b>&quot;Upload a cover you already have&quot;</b> → the <b>cover PDF</b>.</li>
+            <li>Open the <b>print previewer</b> and fix anything it flags. Consider ordering a proof copy first.</li>
+            <li>Set the price (KDP shows the minimum from printing costs) and publish.</li>
+          </ol>
+        </div>
+        <div>
+          <p className="font-semibold">Other stores (optional, more readers)</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li><b>Draft2Digital</b> — one upload of the EPUB reaches Apple Books, Kobo, Barnes & Noble and libraries.</li>
+            <li><b>Google Play Books Partner Center</b> — upload the EPUB directly.</li>
+            <li>If you join <b>KDP Select</b> (Kindle Unlimited), the ebook must be exclusive to Amazon for 90 days, so skip the other stores during that time.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  );
+}

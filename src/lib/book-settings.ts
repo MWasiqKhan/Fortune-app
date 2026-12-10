@@ -1,0 +1,74 @@
+import { z } from "zod";
+import { BOOK_FONTS, NARRATOR_VOICES, TRIM_SIZES, type BookFont, type NarratorVoiceId, type TrimSize } from "./config";
+
+/** Everything about a book that is not chapters: front/back matter, print format, cover and narration options. */
+export type BookSettings = {
+  // Front & back matter (the "manuscript" pages around the chapters)
+  dedication: string;
+  epigraph: string;
+  acknowledgements: string;
+  aboutAuthor: string;
+  copyrightYear: number;
+  isbn: string; // optional — Amazon KDP gives a free one for paperbacks
+  publisherName: string;
+  // Print format
+  trimSize: TrimSize;
+  font: BookFont;
+  fontSize: number; // points
+  includeToc: boolean;
+  chaptersStartRight: boolean; // print: every chapter starts on a right-hand page
+  // Print cover (back + spine)
+  backCoverText: string; // empty = use the blurb from the marketing kit
+  coverColor: string; // background of back cover + spine
+  coverTextColor: string;
+  // Audiobook
+  narratorVoice: NarratorVoiceId;
+};
+
+export const DEFAULT_SETTINGS: BookSettings = {
+  dedication: "",
+  epigraph: "",
+  acknowledgements: "",
+  aboutAuthor: "",
+  copyrightYear: new Date().getFullYear(),
+  isbn: "",
+  publisherName: "",
+  trimSize: "5.5x8.5",
+  font: "crimson",
+  fontSize: 11,
+  includeToc: true,
+  chaptersStartRight: true,
+  backCoverText: "",
+  coverColor: "#14213d",
+  coverTextColor: "#ffffff",
+  narratorVoice: "warm_female",
+};
+
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #14213d");
+
+export const settingsInput = z
+  .object({
+    dedication: z.string().max(1000),
+    epigraph: z.string().max(1000),
+    acknowledgements: z.string().max(5000),
+    aboutAuthor: z.string().max(3000),
+    copyrightYear: z.coerce.number().int().min(1900).max(2200),
+    isbn: z.string().trim().max(20),
+    publisherName: z.string().trim().max(120),
+    trimSize: z.enum(Object.keys(TRIM_SIZES) as [TrimSize, ...TrimSize[]]),
+    font: z.enum(Object.keys(BOOK_FONTS) as [BookFont, ...BookFont[]]),
+    fontSize: z.coerce.number().min(9).max(14),
+    includeToc: z.boolean(),
+    chaptersStartRight: z.boolean(),
+    backCoverText: z.string().max(2500),
+    coverColor: hex,
+    coverTextColor: hex,
+    narratorVoice: z.enum(NARRATOR_VOICES.map((v) => v.id) as [NarratorVoiceId, ...NarratorVoiceId[]]),
+  })
+  .partial();
+
+/** Read a book's settings, filling anything missing with defaults. */
+export function readSettings(raw: unknown): BookSettings {
+  const parsed = settingsInput.safeParse(raw ?? {});
+  return { ...DEFAULT_SETTINGS, ...(parsed.success ? parsed.data : {}) };
+}

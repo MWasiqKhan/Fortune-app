@@ -1,0 +1,147 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ErrorNote } from "@/components/ErrorNote";
+import { api } from "@/lib/client";
+
+const ERROR_MARKER = "[[FP_ERROR]]";
+
+type Chapter = { id: string; number: number; title: string; summary: string; content: string };
+
+export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: number }) {
+  const router = useRouter();
+  const [title, setTitle] = useState(chapter.title);
+  const [summary, setSummary] = useState(chapter.summary);
+  const [content, setContent] = useState(chapter.content);
+  const [saved, setSaved] = useState({ title: chapter.title, summary: chapter.summary, content: chapter.content });
+  const [instructions, setInstructions] = useState("");
+  const [streaming, setStreaming] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const dirty = title !== saved.title || summary !== saved.summary || content !== saved.content;
+  const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      await api(`/api/chapters/${chapter.id}`, { title, summary, content }, "PATCH");
+      setSaved({ title, summary, content });
+      setNotice("Saved ✓");
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function generate() {
+    if (content.trim() && !confirm(`Regenerate this chapter for ${cost} credits? The current text will be replaced.`)) return;
+    if (dirty && (title !== saved.title || summary !== saved.summary)) {
+      // Use the latest title/summary for the generation.
+      await api(`/api/chapters/${chapter.id}`, { title, summary }, "PATCH");
+    }
+    setError("");
+    setNotice("");
+    setStreaming(true);
+    const before = content;
+    setContent("");
+    try {
+      const res = await fetch(`/api/chapters/${chapter.id}/generate`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ instructions }),
+      });
+      if (!res.ok || !res.body) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as { error?: string }).error || "Generation failed");
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let text = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+        const markerAt = text.indexOf(ERROR_MARKER);
+        setContent((markerAt >= 0 ? text.slice(0, markerAt) : text).trimStart());
+        if (textRef.current) textRef.current.scrollTop = textRef.current.scrollHeight;
+      }
+      const markerAt = text.indexOf(ERROR_MARKER);
+      if (markerAt >= 0) {
+        setContent(before);
+        throw new Error(text.slice(markerAt + ERROR_MARKER.length).trim());
+      }
+      const final = text.trim();
+      setContent(final);
+      setSaved({ title, summary, content: final });
+      setNotice("Chapter written and saved ✓");
+    } catch (e) {
+      setContent((c) => c || before);
+      setError((e as Error).message);
+    } finally {
+      setStreaming(false);
+      router.refresh();
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="card space-y-3">
+        <p className="text-xs font-semibold tracking-wide text-gold uppercase">Chapter {chapter.number}</p>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className="input font-serif text-xl font-bold" disabled={streaming} />
+        <div>
+          <label className="label">What happens in this chapter (used by the AI)</label>
+          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} className="input" disabled={streaming} />
+        </div>
+        <div>
+          <label className="label">Extra instructions (optional)</label>
+          <input
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            className="input"
+            maxLength={1000}
+            placeholder="e.g. more dialogue, end on a cliffhanger, simpler language…"
+            disabled={streaming}
+          />
+        </div>
+        <button className={content.trim() ? "btn-outline" : "btn-gold"} onClick={generate} disabled={streaming}>
+          {streaming ? "✍️ Writing… (you can watch it appear)" : `${content.trim() ? "↻ Regenerate" : "✨ Generate chapter"} · ${cost} credits`}
+        </button>
+      </div>
+
+      <ErrorNote message={error} />
+      {notice && !error && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+
+      <div className="card">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-sm font-semibold">Chapter text</span>
+          <span className="text-xs text-ink-soft">{words.toLocaleString()} words</span>
+        </div>
+        <textarea
+          ref={textRef}
+          value={content}
+          onChange={(e) => {
+            setContent(e.target.value);
+            setNotice("");
+          }}
+          readOnly={streaming}
+          rows={22}
+          className="input prose-book min-h-[50vh]"
+          placeholder="Click “Generate chapter”, or write your own text here."
+        />
+        <div className="sticky bottom-3 mt-3 flex flex-wrap items-center justify-end gap-2">
+          {dirty && !streaming && <span className="text-xs text-ink-soft">Unsaved changes</span>}
+          <button className="btn-primary" onClick={save} disabled={!dirty || saving || streaming}>
+            {saving ? "Saving…" : "Save (free)"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

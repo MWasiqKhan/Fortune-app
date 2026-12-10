@@ -1,0 +1,131 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ErrorNote } from "@/components/ErrorNote";
+import { api } from "@/lib/client";
+
+type Mode = { id: string; label: string; description: string };
+type ChapterOpt = { id: string; label: string; words: number };
+type Result = { original: string; result: string; cost: number; words: number; mode: string };
+
+const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
+
+export function EditingStudio(props: {
+  modes: Mode[];
+  chapters: ChapterOpt[];
+  initialChapterId?: string;
+  pricePer1000: number;
+  maxWords: number;
+}) {
+  const router = useRouter();
+  const [source, setSource] = useState<"text" | "chapter">(props.initialChapterId ? "chapter" : "text");
+  const [text, setText] = useState("");
+  const [chapterId, setChapterId] = useState(props.initialChapterId ?? props.chapters[0]?.id ?? "");
+  const [mode, setMode] = useState(props.modes[0].id);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+  const [applied, setApplied] = useState(false);
+
+  const chapter = props.chapters.find((c) => c.id === chapterId);
+  const words = source === "text" ? countWords(text) : chapter?.words ?? 0;
+  const cost = Math.max(1, Math.ceil(words / 1000)) * props.pricePer1000;
+  const tooLong = words > props.maxWords;
+
+  async function run() {
+    setLoading(true);
+    setError("");
+    setResult(null);
+    setApplied(false);
+    try {
+      const r = await api<Result>("/api/editing", source === "text" ? { mode, text } : { mode, chapterId });
+      setResult(r);
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function applyToChapter() {
+    if (!result || !chapterId) return;
+    if (!confirm("Replace the chapter text with the edited version?")) return;
+    await api(`/api/chapters/${chapterId}`, { content: result.result }, "PATCH");
+    setApplied(true);
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="card space-y-4">
+        <div className="flex gap-2">
+          <button className={source === "text" ? "btn-primary" : "btn-outline"} onClick={() => setSource("text")}>Paste text</button>
+          <button
+            className={source === "chapter" ? "btn-primary" : "btn-outline"}
+            onClick={() => setSource("chapter")}
+            disabled={props.chapters.length === 0}
+            title={props.chapters.length === 0 ? "Write a chapter first" : ""}
+          >
+            Pick a chapter
+          </button>
+        </div>
+
+        {source === "text" ? (
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className="input prose-book" placeholder="Paste your text here…" />
+        ) : (
+          <select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="input">
+            {props.chapters.map((c) => (
+              <option key={c.id} value={c.id}>{c.label}</option>
+            ))}
+          </select>
+        )}
+
+        <div className="grid gap-2 sm:grid-cols-3">
+          {props.modes.map((m) => (
+            <label key={m.id} className={`cursor-pointer rounded-xl border p-3 ${mode === m.id ? "border-gold bg-gold-soft" : "border-line bg-white"}`}>
+              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
+              <span className="block text-sm font-semibold">{m.label}</span>
+              <span className="block text-xs text-ink-soft">{m.description}</span>
+            </label>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className={`text-sm ${tooLong ? "text-red-700" : "text-ink-soft"}`}>
+            {words.toLocaleString()} words {tooLong ? `— max ${props.maxWords.toLocaleString()}` : `· ${cost} credits`}
+          </span>
+          <button className="btn-gold" onClick={run} disabled={loading || words === 0 || tooLong}>
+            {loading ? "Editing… (can take ~1 min)" : `Run ${props.modes.find((m) => m.id === mode)?.label}`}
+          </button>
+        </div>
+        <ErrorNote message={error} />
+      </div>
+
+      {result && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="card">
+            <h2 className="mb-2 font-semibold text-ink-soft">Original</h2>
+            <div className="prose-book max-h-[70vh] overflow-y-auto text-ink-soft">{result.original}</div>
+          </section>
+          <section className="card border-gold">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold">{result.mode === "developmental" ? "Editor's feedback" : "Edited version"}</h2>
+              <div className="flex gap-2">
+                <button className="btn-outline py-1.5" onClick={() => navigator.clipboard.writeText(result.result)}>Copy</button>
+                {source === "chapter" && result.mode !== "developmental" && (
+                  <button className="btn-primary py-1.5" onClick={applyToChapter} disabled={applied}>
+                    {applied ? "Applied ✓" : "Apply to chapter"}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="prose-book max-h-[70vh] overflow-y-auto">{result.result}</div>
+            <p className="mt-3 text-xs text-ink-soft">Used {result.cost} credits for {result.words.toLocaleString()} words.</p>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

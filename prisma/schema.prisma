@@ -1,0 +1,203 @@
+// Fortune Publishers — database schema
+// After changing this file run:  npx prisma db push
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum CreditTxType {
+  SIGNUP_BONUS // free credits for new users
+  PLAN_GRANT // monthly plan credits for a new billing period
+  PLAN_EXPIRE // unused plan credits removed at period end
+  TOPUP // purchased top-up pack
+  SPEND // credits used by an AI job
+  REFUND // credits returned because a job failed
+  ADMIN_ADJUST // manual change by an admin
+}
+
+enum JobStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+model User {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  name         String?
+  passwordHash String?
+  role         Role    @default(USER)
+
+  // Credits. `credits` is the cached total = planCredits + topupCredits.
+  credits      Int @default(0)
+  planCredits  Int @default(0) // reset every billing period
+  topupCredits Int @default(0) // never expire (signup bonus also lands here)
+
+  // Subscription
+  plan                 String    @default("free") // id from src/lib/config.ts
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  planRenewsAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions  CreditTransaction[]
+  jobs          Job[]
+  books         Book[]
+  payments      Payment[]
+  marketingKits MarketingKit[]
+  files         BookFile[]
+}
+
+// The credit ledger. Every credit movement is one row. Never edit rows, only add.
+model CreditTransaction {
+  id           String       @id @default(cuid())
+  userId       String
+  type         CreditTxType
+  amount       Int // positive = credits added, negative = credits removed
+  planAmount   Int          @default(0) // part of `amount` from/to the plan bucket
+  topupAmount  Int          @default(0) // part of `amount` from/to the top-up bucket
+  balanceAfter Int
+  description  String
+  jobId        String?
+  stripeRef    String?      @unique // Stripe session/invoice id → a payment can never be credited twice
+  createdAt    DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job  Job? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+// One row per AI action (outline, chapter, edit, marketing, export…)
+model Job {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String // service action key from src/lib/config.ts, e.g. "ghostwriting.chapter"
+  status    JobStatus @default(RUNNING)
+  cost      Int
+  refunded  Boolean   @default(false)
+  provider  String? // which AI provider answered, e.g. "gemini"
+  input     Json?
+  output    String? // short preview of the result
+  error     String?
+  bookId    String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book         Book?               @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  transactions CreditTransaction[]
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model Book {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  genre     String
+  audience  String
+  idea      String
+  status    String   @default("draft")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Manuscript / publishing details
+  subtitle    String  @default("")
+  authorName  String  @default("")
+  settings    Json? // front & back matter, print format, cover + narration options (see src/lib/book-settings.ts)
+  coverFileId String? // final front cover (a BookFile)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapters      Chapter[]
+  jobs          Job[]
+  marketingKits MarketingKit[]
+  files         BookFile[]
+
+  @@index([userId])
+}
+
+model Chapter {
+  id        String   @id @default(cuid())
+  bookId    String
+  number    Int
+  title     String
+  summary   String   @default("")
+  content   String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  book  Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  files BookFile[]
+
+  @@unique([bookId, number])
+}
+
+// Files we create for a book: cover art, final cover, EPUB, print PDFs, audiobook MP3s.
+// The bytes live in storage (local folder or Vercel Blob — see src/lib/storage.ts).
+model BookFile {
+  id         String   @id @default(cuid())
+  userId     String
+  bookId     String
+  chapterId  String?
+  kind       String // cover_art | cover_front | epub | interior_pdf | print_cover_pdf | audio_chapter
+  storageKey String
+  mime       String
+  size       Int
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapter Chapter? @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@index([bookId, kind])
+}
+
+model MarketingKit {
+  id        String   @id @default(cuid())
+  userId    String
+  bookId    String
+  data      Json
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
+}
+
+// Money actually received (used for the admin revenue numbers)
+model Payment {
+  id          String   @id @default(cuid())
+  userId      String
+  stripeRef   String   @unique
+  kind        String // "subscription" | "topup"
+  productId   String // plan id or top-up pack id
+  amountCents Int
+  currency    String   @default("usd")
+  fake        Boolean  @default(false) // true = simulated payment (PAYMENTS_MODE=fake), not real money
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Stripe webhook events we already processed (second idempotency guard)
+model StripeEvent {
+  id        String   @id // Stripe event id
+  type      String
+  createdAt DateTime @default(now())
+}
