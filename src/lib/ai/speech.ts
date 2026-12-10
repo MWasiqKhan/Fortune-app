@@ -23,7 +23,9 @@ const geminiSpeech: SpeechProvider = {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: `${req.style || DEFAULT_STYLE}\n\n${req.text}` }] }],
+            // Only the words to be read. Gemini TTS has no separate instructions field (systemInstruction is
+            // rejected), and any direction put in the prompt gets spoken aloud at the start of the audio.
+            contents: [{ role: "user", parts: [{ text: req.text }] }],
             generationConfig: {
               responseModalities: ["AUDIO"],
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice(req.voiceId).gemini } } },
