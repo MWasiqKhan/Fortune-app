@@ -4,8 +4,20 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api } from "@/lib/client";
+import { isCompleteChapter } from "@/lib/chapter-check";
+import { VersionHistory } from "./VersionHistory";
 
 const ERROR_MARKER = "[[FP_ERROR]]";
+const RESET_MARKER = "[[FP_RESET]]";
+
+/** The text to show: everything after the last "reset" marker, up to an error marker. */
+function visibleText(raw: string) {
+  const r = raw.lastIndexOf(RESET_MARKER);
+  let t = r >= 0 ? raw.slice(r + RESET_MARKER.length) : raw;
+  const e = t.indexOf(ERROR_MARKER);
+  if (e >= 0) t = t.slice(0, e);
+  return t.trimStart();
+}
 
 type Chapter = { id: string; number: number; title: string; summary: string; content: string };
 
@@ -68,8 +80,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
         const { done, value } = await reader.read();
         if (done) break;
         text += decoder.decode(value, { stream: true });
-        const markerAt = text.indexOf(ERROR_MARKER);
-        setContent((markerAt >= 0 ? text.slice(0, markerAt) : text).trimStart());
+        setContent(visibleText(text));
         if (textRef.current) textRef.current.scrollTop = textRef.current.scrollHeight;
       }
       const markerAt = text.indexOf(ERROR_MARKER);
@@ -77,7 +88,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
         setContent(before);
         throw new Error(text.slice(markerAt + ERROR_MARKER.length).trim());
       }
-      const final = text.trim();
+      const final = visibleText(text).trim();
       setContent(final);
       setSaved({ title, summary, content: final });
       setNotice("Chapter written and saved ✓");
@@ -121,7 +132,12 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
       <div className="card">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm font-semibold">Chapter text</span>
-          <span className="text-xs text-ink-soft">{words.toLocaleString()} words</span>
+          <span className="text-xs text-ink-soft">
+            {!streaming && content.trim() && !isCompleteChapter(content) && (
+              <span className="mr-2 text-red-700">⚠ Last sentence is not finished</span>
+            )}
+            {words.toLocaleString()} words
+          </span>
         </div>
         <textarea
           ref={textRef}
@@ -142,6 +158,17 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
           </button>
         </div>
       </div>
+
+      <VersionHistory
+        chapterId={chapter.id}
+        disabled={streaming}
+        onRestored={(restored) => {
+          setContent(restored);
+          setSaved((s) => ({ ...s, content: restored }));
+          setNotice("Older version restored ✓ (the text before it is in Version history)");
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

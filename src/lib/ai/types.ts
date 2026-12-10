@@ -9,12 +9,17 @@ export type TextRequest = {
   temperature?: number;
 };
 
+/** `truncated` = the model stopped because it hit the max output tokens, not because it was finished. */
+export type TextOutput = { text: string; truncated: boolean };
+/** What a stream returns when it ends (read it from the generator's final `{ done: true, value }`). */
+export type StreamEnd = { truncated: boolean };
+
 /** Every text AI provider (Gemini, Groq, OpenAI, Claude…) implements this. */
 export interface TextProvider {
   id: string;
   isConfigured(): boolean;
-  generate(req: TextRequest): Promise<string>;
-  stream(req: TextRequest): AsyncGenerator<string>;
+  generate(req: TextRequest): Promise<TextOutput>;
+  stream(req: TextRequest): AsyncGenerator<string, StreamEnd>;
 }
 
 // Images (book covers, later illustrations) — e.g. OpenAI, Cloudflare Workers AI

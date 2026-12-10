@@ -34,6 +34,68 @@ export function GenerateKitButton({ bookId, cost, again }: { bookId: string; cos
   );
 }
 
+/** Save the store link once — every text in the kit then uses it. */
+export function BookLinkForm({ bookId, initial }: { bookId: string; initial: string }) {
+  const router = useRouter();
+  const [link, setLink] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <input
+        value={link}
+        onChange={(e) => {
+          setLink(e.target.value);
+          setMsg("");
+        }}
+        className="input flex-1"
+        placeholder="https://www.amazon.com/dp/…"
+        type="url"
+      />
+      <button
+        className="btn-primary"
+        disabled={saving || link.trim() === initial}
+        onClick={async () => {
+          setSaving(true);
+          setMsg("");
+          try {
+            await api(`/api/books/${bookId}`, { bookLink: link.trim() }, "PATCH");
+            setMsg("Saved ✓");
+            router.refresh();
+          } catch (e) {
+            setMsg((e as Error).message);
+          } finally {
+            setSaving(false);
+          }
+        }}
+      >
+        {saving ? "Saving…" : "Save link"}
+      </button>
+      {msg && <span className="text-xs text-ink-soft">{msg}</span>}
+    </div>
+  );
+}
+
+export function UseSubtitleButton({ bookId, subtitle, current }: { bookId: string; subtitle: string; current: boolean }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  if (current) return <span className="text-xs whitespace-nowrap text-green-700">Current subtitle ✓</span>;
+  return (
+    <button
+      className="btn-outline px-2 py-1 text-xs whitespace-nowrap"
+      disabled={loading}
+      onClick={async () => {
+        setLoading(true);
+        await api(`/api/books/${bookId}`, { subtitle }, "PATCH").catch(() => {});
+        setLoading(false);
+        router.refresh();
+      }}
+    >
+      Use as subtitle
+    </button>
+  );
+}
+
 export function CopyButton({ text, small }: { text: string; small?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (

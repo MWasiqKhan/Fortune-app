@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
-import { CREDIT_COSTS, PLANS, SIGNUP_BONUS_CREDITS, TOPUP_PACKS } from "@/lib/config";
+import { PLANS, PRICE_LIST, SIGNUP_BONUS_CREDITS, TOPUP_PACKS, TYPICAL_BOOK_CHAPTERS, TYPICAL_BOOK_CREDITS } from "@/lib/config";
+import { canUseSimulatedPayments } from "@/lib/access";
 import { fmtNum } from "@/lib/format";
 import { BuyButton } from "@/components/BuyButton";
 import { paymentsMode } from "@/lib/fake-payments";
@@ -9,6 +10,8 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
   const { checkout } = await searchParams;
   const loggedIn = Boolean(user);
   const fake = paymentsMode() === "fake";
+  // Simulated payments give free credits, so only admins / allowlisted testers may use them.
+  const comingSoon = fake && loggedIn && !canUseSimulatedPayments(user);
 
   return (
     <div className="space-y-12">
@@ -16,7 +19,9 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
         <h1 className="h1">Simple, credit-based pricing</h1>
         <p className="mt-2 muted">Monthly plans refill every billing period. Top-up credits never expire.</p>
         <p className="mx-auto mt-3 max-w-md rounded-lg bg-gold-soft px-3 py-2 text-xs">
-          {fake ? (
+          {fake && !canUseSimulatedPayments(user) ? (
+            <>💳 Payments are coming soon. Every new account gets {SIGNUP_BONUS_CREDITS} free credits to try the services.</>
+          ) : fake ? (
             <>🧪 Testing mode — payments are simulated. Click <b>Buy</b> and the credits are added instantly. No card, no money.</>
           ) : (
             <>🧪 Testing mode — no real money is charged. Pay with card <b>4242 4242 4242 4242</b>, any future date, any CVC.</>
@@ -47,6 +52,8 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
               <div className="mt-5">
                 {current ? (
                   <p className="rounded-xl bg-paper py-2.5 text-center text-sm font-semibold">Your current plan</p>
+                ) : comingSoon && p.priceUsd > 0 ? (
+                  <p className="rounded-xl bg-paper py-2.5 text-center text-sm font-semibold text-ink-soft">Payments coming soon</p>
                 ) : p.priceUsd === 0 ? (
                   !loggedIn && <a href="/signup" className="btn-outline w-full">Sign up free</a>
                 ) : user && user.plan !== "free" && !fake ? (
@@ -72,7 +79,11 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
               <p className="muted">credits</p>
               <p className="mt-2 text-xl font-semibold">${t.priceUsd}</p>
               <div className="mt-4">
-                <BuyButton kind="topup" productId={t.id} loggedIn={loggedIn}>Buy</BuyButton>
+                {comingSoon ? (
+                  <p className="rounded-xl bg-paper py-2.5 text-sm font-semibold text-ink-soft">Payments coming soon</p>
+                ) : (
+                  <BuyButton kind="topup" productId={t.id} loggedIn={loggedIn}>Buy</BuyButton>
+                )}
               </div>
             </div>
           ))}
@@ -82,14 +93,23 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
       <section className="card mx-auto max-w-2xl">
         <h2 className="font-serif text-lg font-bold">What does each action cost?</h2>
         <table className="mt-3 w-full text-sm">
+          <thead className="text-left text-xs text-ink-soft">
+            <tr><th className="py-2 font-medium">Service</th><th className="py-2 font-medium">Action</th><th className="py-2 text-right font-medium">Credits</th></tr>
+          </thead>
           <tbody className="divide-y divide-line">
-            <tr><td className="py-2">Book outline</td><td className="text-right font-semibold">{CREDIT_COSTS["ghostwriting.outline"]}</td></tr>
-            <tr><td className="py-2">Generate 1 chapter</td><td className="text-right font-semibold">{CREDIT_COSTS["ghostwriting.chapter"]}</td></tr>
-            <tr><td className="py-2">Editing, per 1,000 words</td><td className="text-right font-semibold">{CREDIT_COSTS["editing.per1000Words"]}</td></tr>
-            <tr><td className="py-2">Marketing kit</td><td className="text-right font-semibold">{CREDIT_COSTS["marketing.kit"]}</td></tr>
-            <tr><td className="py-2">Export book (.docx / .md)</td><td className="text-right font-semibold">{CREDIT_COSTS["publishing.export"]}</td></tr>
+            {PRICE_LIST.map((r) => (
+              <tr key={r.action}>
+                <td className="py-2 pr-3 text-ink-soft">{r.service}</td>
+                <td className="py-2 pr-3">{r.action}</td>
+                <td className="py-2 text-right font-semibold">{r.cost}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
+        <p className="mt-3 text-xs text-ink-soft">
+          * A full book = outline + {TYPICAL_BOOK_CHAPTERS} chapters + AI cover + publishing files + marketing kit = {fmtNum(TYPICAL_BOOK_CREDITS)} credits
+          (audiobook not included). If an AI job fails, its credits are refunded automatically.
+        </p>
       </section>
     </div>
   );

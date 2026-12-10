@@ -67,18 +67,22 @@ export function openAICompatible(opts: {
 
     async generate(req) {
       const res = await call(req, false);
-      const json = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-      return json.choices?.[0]?.message?.content ?? "";
+      const json = (await res.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+      const choice = json.choices?.[0];
+      return { text: choice?.message?.content ?? "", truncated: choice?.finish_reason === "length" };
     },
 
     async *stream(req) {
       const res = await call(req, true);
+      let finishReason = "";
       for await (const data of readSSE(res)) {
-        if (data === "[DONE]") return;
-        const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
+        if (data === "[DONE]") break;
+        const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string }; finish_reason?: string | null }[] };
+        finishReason = chunk.choices?.[0]?.finish_reason || finishReason;
         const text = chunk.choices?.[0]?.delta?.content;
         if (text) yield text;
       }
+      return { truncated: finishReason === "length" };
     },
   };
 }

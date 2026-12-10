@@ -7,11 +7,13 @@ import { CREDIT_COSTS, TRIM_SIZES } from "@/lib/config";
 import { fileUrl } from "@/lib/book-files";
 import { fmtDate } from "@/lib/format";
 import type { MarketingKitData } from "@/lib/services/prompts";
-import { KDP_MIN_PAGES } from "@/lib/services/publishing";
+import { incompleteChapters, KDP_MIN_PAGES } from "@/lib/services/publishing";
+import { publishingFingerprint } from "@/lib/publishing/content";
+import { personalize, withLink } from "@/lib/marketing-text";
 import { CopyButton } from "../marketing/MarketingClient";
 import { BuildFilesButton } from "./BuildFilesButton";
 
-type FileMeta = { pageCount?: number; trimLabel?: string; coverWidthIn?: number; coverHeightIn?: number; spineIn?: number };
+type FileMeta = { pageCount?: number; trimLabel?: string; coverWidthIn?: number; coverHeightIn?: number; spineIn?: number; fingerprint?: string };
 
 function Row({ label, value, copy = true }: { label: string; value: string; copy?: boolean }) {
   return (
@@ -47,14 +49,23 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
   const coverPdf = file("print_cover_pdf");
   const meta = (interior?.meta ?? {}) as FileMeta;
   const base = `/books/${book.id}`;
+  const [bad, current] = await Promise.all([incompleteChapters(book.id), publishingFingerprint(book.id)]);
+  // Built from different content than what the book has now → the files are stale
+  const outOfDate = Boolean(interior && meta.fingerprint && meta.fingerprint !== current);
+  const description = kit ? withLink(personalize(kit.amazonDescription, book), book.bookLink) : "";
 
-  const checks = [
+  const checks: { ok: boolean; text: string; fix: string; warn?: boolean; soft?: boolean }[] = [
     { ok: written > 0, text: `${written} of ${book.chapters.length} chapters written`, fix: base, warn: written < book.chapters.length },
+    ...bad.map((c) => ({
+      ok: false,
+      text: `Chapter ${c.number} ("${c.title}") is not finished — it ends with "${c.ending}"`,
+      fix: `${base}/chapters/${c.id}`,
+    })),
     { ok: Boolean(book.authorName), text: book.authorName ? `Author: ${book.authorName}` : "Author name missing", fix: `${base}/manuscript` },
     { ok: Boolean(book.coverFileId), text: book.coverFileId ? "Cover ready" : "No cover yet (files still work, but you need one to publish)", fix: `${base}/cover`, soft: true },
     { ok: Boolean(kit), text: kit ? "Marketing kit ready (description & keywords)" : "No marketing kit yet — needed for the Amazon description", fix: `${base}/marketing`, soft: true },
   ];
-  const canBuild = written > 0 && Boolean(book.authorName);
+  const canBuild = written > 0 && Boolean(book.authorName) && bad.length === 0;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -89,6 +100,17 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           <BuildFilesButton bookId={book.id} cost={CREDIT_COSTS["publishing.epubPdf"]} disabled={!canBuild} again={Boolean(epub)} />
         </div>
 
+        {bad.length > 0 && (
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+            Finish {bad.length === 1 ? "the chapter" : `the ${bad.length} chapters`} marked ❌ above before building — a chapter that stops mid-sentence would go into
+            your ebook and paperback.
+          </p>
+        )}
+        {outOfDate && (
+          <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+            ⚠️ Your files are out of date — a chapter, the cover or the book details changed after they were built. Rebuild before uploading to KDP.
+          </p>
+        )}
         {epub && interior && coverPdf && (
           <>
             <p className="text-xs text-ink-soft">
@@ -143,7 +165,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           <Row label="Title" value={book.title} />
           <Row label="Subtitle" value={book.subtitle} />
           <Row label="Author" value={book.authorName} />
-          <Row label="Description (paste into KDP's description box)" value={kit?.amazonDescription ?? ""} />
+          <Row label="Description (paste into KDP's description box)" value={description} />
           <Row label="7 keywords (one per box)" value={kit?.keywords.join("\n") ?? ""} />
           <Row label="Categories (suggested)" value={kit?.categories?.join("\n") ?? ""} />
           <Row label="Language" value="English" copy={false} />

@@ -2,7 +2,8 @@
  * ============================================================
  *  FORTUNE PUBLISHERS — PRICES & CREDIT COSTS (edit only here)
  * ============================================================
- * Change any number below and restart the app. Nothing else needs editing.
+ * Change any number below and restart the app. Nothing else needs editing:
+ * the pricing page, landing page, plan texts and every service read from here.
  */
 
 export const SIGNUP_BONUS_CREDITS = 50;
@@ -15,9 +16,10 @@ export const CREDIT_COSTS = {
   "marketing.kit": 15, // full marketing kit
   "publishing.export": 5, // export book to .docx / .md
 
-  "design.cover": 25, // AI cover artwork (one image)
+  "design.cover": 25, // AI cover artwork (two designs to pick from)
   "publishing.epubPdf": 10, // build EPUB + print interior PDF + print cover PDF
-  "audiobook.perChapter": 40, // narrate one chapter to MP3
+  "audiobook.per1000Chars": 3, // narration price per 1,000 characters of chapter text (rounded up)
+  "audiobook.minPerChapter": 10, // narration never costs less than this per chapter
   "audiobook.preview": 1, // short voice sample
 
   // ---- Phase 3 (not live yet — placeholder so the layer is ready) ----
@@ -31,14 +33,88 @@ export function editingCost(wordCount: number) {
   return Math.max(1, Math.ceil(wordCount / 1000)) * CREDIT_COSTS["editing.per1000Words"];
 }
 
+/** Audiobook cost for one chapter = 3 credits per started 1,000 characters, at least 10. */
+export function audiobookCost(charCount: number) {
+  return Math.max(CREDIT_COSTS["audiobook.minPerChapter"], Math.ceil(charCount / 1000) * CREDIT_COSTS["audiobook.per1000Chars"]);
+}
+
 /** Longest text a user can send to the editor in one go. */
 export const EDITING_MAX_WORDS = 8000;
 
-/** How long each AI-written chapter should be (approx. words). */
-export const CHAPTER_TARGET_WORDS = 1800;
+/** How long each AI-written chapter should be. The AI is allowed about ±15%. */
+export const CHAPTER_LENGTHS = {
+  short: { label: "Short (~1,500 words per chapter)", words: 1500 },
+  medium: { label: "Medium (~2,500 words per chapter)", words: 2500 },
+  long: { label: "Long (~3,500 words per chapter)", words: 3500 },
+} as const;
+export type ChapterLength = keyof typeof CHAPTER_LENGTHS;
+export const DEFAULT_CHAPTER_LENGTH: ChapterLength = "medium";
+export const chapterLength = (id: string | null | undefined) =>
+  CHAPTER_LENGTHS[(id ?? "") as ChapterLength] ?? CHAPTER_LENGTHS[DEFAULT_CHAPTER_LENGTH];
+
+/** Who the book is for. `guidance` is sent to the AI with every prompt about the book. */
+export const AUDIENCES = [
+  {
+    id: "children",
+    label: "Children (5–8)",
+    guidance:
+      "Children aged 5–8 (often read aloud by a parent). Simple, concrete words and short sentences, warm and playful tone, gentle tension only. No violence, gore, romance, swearing or frightening detail.",
+  },
+  {
+    id: "middle_grade",
+    label: "Middle Grade (8–12)",
+    guidance:
+      "Middle-grade readers aged 8–12. Clear, lively language, a young protagonist, age-appropriate themes and humour. No graphic violence, no swearing, romance limited to friendship or a light crush.",
+  },
+  {
+    id: "young_adult",
+    label: "Young Adult (13–18)",
+    guidance:
+      "Teen readers aged 13–18. An authentic teen voice and a teen protagonist; serious themes are fine when handled with care. No explicit sexual content, only very mild swearing.",
+  },
+  {
+    id: "adult",
+    label: "Adult",
+    guidance: "Adult readers. Full vocabulary and the themes and depth expected for the genre.",
+  },
+] as const;
+export type AudienceId = (typeof AUDIENCES)[number]["id"];
+export const getAudience = (id: string) => AUDIENCES.find((a) => a.id === id);
+/** Label for display. Older books stored free text — show it as it is. */
+export const audienceLabel = (id: string) => getAudience(id)?.label ?? id;
 
 /** Default number of chapters suggested for a new outline. */
 export const DEFAULT_CHAPTER_COUNT = 10;
+
+/**
+ * A "typical full book", used for the "≈ X books / month" text on plans:
+ * outline + 10 chapters + AI cover + publishing files + marketing kit (audiobook not included).
+ */
+export const TYPICAL_BOOK_CHAPTERS = 10;
+export const TYPICAL_BOOK_CREDITS =
+  CREDIT_COSTS["ghostwriting.outline"] +
+  TYPICAL_BOOK_CHAPTERS * CREDIT_COSTS["ghostwriting.chapter"] +
+  CREDIT_COSTS["design.cover"] +
+  CREDIT_COSTS["publishing.epubPdf"] +
+  CREDIT_COSTS["marketing.kit"];
+
+/** Every credit cost, as shown to customers (pricing page + landing page). */
+export const PRICE_LIST: { service: string; action: string; cost: string }[] = [
+  { service: "Ghostwriting", action: "Book outline", cost: `${CREDIT_COSTS["ghostwriting.outline"]}` },
+  { service: "Ghostwriting", action: "Write or rewrite 1 chapter", cost: `${CREDIT_COSTS["ghostwriting.chapter"]}` },
+  { service: "Editing", action: "Proofread, line edit or feedback", cost: `${CREDIT_COSTS["editing.per1000Words"]} per 1,000 words` },
+  { service: "Cover design", action: "AI cover (2 designs to choose from)", cost: `${CREDIT_COSTS["design.cover"]}` },
+  { service: "Cover design", action: "Upload your own picture", cost: "Free" },
+  { service: "Publishing files", action: "Ebook EPUB + print PDF + print cover PDF", cost: `${CREDIT_COSTS["publishing.epubPdf"]}` },
+  { service: "Publishing files", action: "Quick export (.docx / .md)", cost: `${CREDIT_COSTS["publishing.export"]}` },
+  { service: "Marketing", action: "Full marketing kit", cost: `${CREDIT_COSTS["marketing.kit"]}` },
+  {
+    service: "Audiobook",
+    action: "Narrate a chapter",
+    cost: `${CREDIT_COSTS["audiobook.per1000Chars"]} per 1,000 characters (min ${CREDIT_COSTS["audiobook.minPerChapter"]})`,
+  },
+  { service: "Audiobook", action: "Narrator voice sample", cost: `${CREDIT_COSTS["audiobook.preview"]}` },
+];
 
 export type Plan = {
   id: string;
@@ -49,36 +125,37 @@ export type Plan = {
   highlight?: boolean;
 };
 
+const ALL_SERVICES_TEXT = "Writing, editing, covers, publishing files, marketing & audiobooks";
+
+/** "≈ 7 full books / month*" — always calculated from the costs above. */
+function booksPerMonth(credits: number) {
+  const n = Math.floor(credits / TYPICAL_BOOK_CREDITS);
+  if (n < 1) return `≈ ${Math.floor(credits / CREDIT_COSTS["ghostwriting.chapter"])} chapters / month`;
+  return `≈ ${n} full book${n === 1 ? "" : "s"} / month*`;
+}
+
+function paidPlan(p: Omit<Plan, "features">, extra: string[] = []): Plan {
+  return {
+    ...p,
+    features: [`${p.monthlyCredits.toLocaleString("en-US")} credits every month`, booksPerMonth(p.monthlyCredits), ALL_SERVICES_TEXT, ...extra],
+  };
+}
+
 export const PLANS: Plan[] = [
   {
     id: "free",
     name: "Free",
     priceUsd: 0,
     monthlyCredits: 0,
-    features: [`${SIGNUP_BONUS_CREDITS} free credits on signup`, "Ghostwriting, Editing, Marketing", "Export to .docx / .md"],
+    features: [
+      `${SIGNUP_BONUS_CREDITS} free credits on signup`,
+      `Enough for an outline + ${Math.floor((SIGNUP_BONUS_CREDITS - CREDIT_COSTS["ghostwriting.outline"]) / CREDIT_COSTS["ghostwriting.chapter"])} chapters`,
+      "Try every service",
+    ],
   },
-  {
-    id: "starter",
-    name: "Starter",
-    priceUsd: 9,
-    monthlyCredits: 500,
-    features: ["500 credits every month", "≈ 20 chapters / month", "All Phase 1 services"],
-  },
-  {
-    id: "pro",
-    name: "Pro",
-    priceUsd: 29,
-    monthlyCredits: 2000,
-    features: ["2,000 credits every month", "≈ 1–2 full books / month", "All Phase 1 services"],
-    highlight: true,
-  },
-  {
-    id: "business",
-    name: "Business",
-    priceUsd: 79,
-    monthlyCredits: 6000,
-    features: ["6,000 credits every month", "For agencies & power authors", "All Phase 1 services"],
-  },
+  paidPlan({ id: "starter", name: "Starter", priceUsd: 9, monthlyCredits: 500 }),
+  paidPlan({ id: "pro", name: "Pro", priceUsd: 29, monthlyCredits: 2000, highlight: true }),
+  paidPlan({ id: "business", name: "Business", priceUsd: 79, monthlyCredits: 6000 }, ["For agencies & power authors"]),
 ];
 
 export type TopupPack = { id: string; credits: number; priceUsd: number };
@@ -99,13 +176,49 @@ export function getTopup(id: string) {
 
 /** Which services are switched on. Flip to true when a Phase 2/3 service is built. */
 export const SERVICES = {
-  ghostwriting: { name: "Ghostwriting", live: true, href: "/books" },
-  editing: { name: "Editing", live: true, href: "/editing" },
-  marketing: { name: "Marketing", live: true, href: "/books" },
-  design: { name: "Cover Design", live: true, href: "/books" },
-  publishing: { name: "EPUB / Print PDF", live: true, href: "/books" },
-  audiobook: { name: "Audiobook Narration", live: true, href: "/books" },
-  illustration: { name: "Book Illustration", live: false, href: "#" },
+  ghostwriting: {
+    name: "Ghostwriting",
+    icon: "✍️",
+    live: true,
+    href: "/books",
+    text: "Turn an idea into an outline, then write each chapter with AI at the length you choose. Edit and regenerate anytime.",
+  },
+  editing: {
+    name: "Editing",
+    icon: "🔍",
+    live: true,
+    href: "/editing",
+    text: "Proofreading, line editing and developmental feedback, with every change highlighted. Apply edits straight to your chapter.",
+  },
+  design: {
+    name: "Cover design",
+    icon: "🎨",
+    live: true,
+    href: "/books",
+    text: "AI cover artwork or your own picture, with your title and name added in the cover editor.",
+  },
+  publishing: {
+    name: "Publishing files",
+    icon: "📦",
+    live: true,
+    href: "/books",
+    text: "Kindle-ready EPUB, print interior PDF and full-wrap paperback cover, plus a step-by-step Amazon KDP guide.",
+  },
+  marketing: {
+    name: "Marketing",
+    icon: "📣",
+    live: true,
+    href: "/books",
+    text: "Blurb, Amazon description, 7 KDP keywords, categories, social posts, ad copy and a launch email sequence.",
+  },
+  audiobook: {
+    name: "Audiobook",
+    icon: "🎧",
+    live: true,
+    href: "/books",
+    text: "One AI narrator reads your whole book — download an MP3 per chapter.",
+  },
+  illustration: { name: "Book illustration", icon: "🖼️", live: false, href: "#", text: "Illustrations inside your book." },
 } as const;
 
 /** Print book sizes offered (inches). All are standard Amazon KDP paperback trim sizes. */

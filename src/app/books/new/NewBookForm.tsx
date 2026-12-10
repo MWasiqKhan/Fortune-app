@@ -6,7 +6,9 @@ import { api } from "@/lib/client";
 
 const GENRES = ["Fantasy", "Romance", "Thriller", "Mystery", "Science Fiction", "Self-Help", "Business", "Memoir", "Children's", "Young Adult", "Health & Fitness", "Spirituality", "Other"];
 
-export function NewBookForm() {
+type Option = { id: string; label: string };
+
+export function NewBookForm({ audiences, lengths, defaultLength }: { audiences: Option[]; lengths: Option[]; defaultLength: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -39,9 +41,26 @@ export function NewBookForm() {
           </datalist>
         </div>
         <div>
-          <label className="label" htmlFor="audience">Target audience</label>
-          <input id="audience" name="audience" required className="input" placeholder="e.g. Adults who love cozy mysteries" />
+          <label className="label" htmlFor="audience">Who is it for?</label>
+          <select id="audience" name="audience" required defaultValue="" className="input">
+            <option value="" disabled>Choose an age group…</option>
+            {audiences.map((a) => (
+              <option key={a.id} value={a.id}>{a.label}</option>
+            ))}
+          </select>
         </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="audienceNote">More about your readers (optional)</label>
+        <input id="audienceNote" name="audienceNote" maxLength={500} className="input" placeholder="e.g. fans of cozy mysteries, reluctant readers, new parents…" />
+      </div>
+      <div>
+        <label className="label" htmlFor="chapterLength">Chapter length</label>
+        <select id="chapterLength" name="chapterLength" defaultValue={defaultLength} className="input">
+          {lengths.map((l) => (
+            <option key={l.id} value={l.id}>{l.label}</option>
+          ))}
+        </select>
       </div>
       <div>
         <label className="label" htmlFor="idea">Your idea</label>

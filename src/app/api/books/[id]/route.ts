@@ -23,6 +23,8 @@ export const GET = route(async (_req: Request, ctx: RouteContext<"/api/books/[id
 const patchInput = bookInput.partial().extend({
   subtitle: z.string().trim().max(200).optional(),
   authorName: z.string().trim().max(120).optional(),
+  // Store link used in marketing texts. Empty = not set yet.
+  bookLink: z.union([z.literal(""), z.url({ protocol: /^https?$/, message: "Enter a full link starting with https://" })]).optional(),
   settings: settingsInput.optional(),
 });
 

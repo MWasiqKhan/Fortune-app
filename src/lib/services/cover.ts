@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { COVER_STYLES, CREDIT_COSTS } from "../config";
+import { audienceLabel, COVER_STYLES, CREDIT_COSTS } from "../config";
 import { AIError, generateImage, generateText } from "../ai";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
@@ -89,11 +89,12 @@ export async function generateCoverArt(userId: string, bookId: string, opts: { s
 
 /** Turn the book idea into a one-sentence visual scene (no names, no quotes) for the image model. */
 async function coverScene(book: { title: string; genre: string; audience: string; idea: string }, extra: string) {
-  const fallback = `a striking scene that captures this ${book.genre} story for ${book.audience}`;
+  const readers = audienceLabel(book.audience);
+  const fallback = `a striking scene that captures this ${book.genre} story for ${readers} readers`;
   try {
     const { text } = await generateText({
       system: "You are a book cover art director. You describe pictures, never text.",
-      prompt: `Describe ONE striking illustration for the cover of this ${book.genre} book for ${book.audience}.
+      prompt: `Describe ONE striking illustration for the cover of this ${book.genre} book for ${readers} readers. The picture must suit that age group.
 Book idea: ${book.idea.slice(0, 800)}
 ${extra.trim() ? `The author wants: ${extra.trim().slice(0, 300)}` : ""}
 Rules: one sentence, max 45 words, only what is visible (characters, setting, light, mood). No names, no quotes, no words or signs in the scene. Reply with the sentence only.`,

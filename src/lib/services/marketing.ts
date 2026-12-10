@@ -4,29 +4,39 @@ import { CREDIT_COSTS } from "../config";
 import { generateJSON } from "../ai";
 import { runJob } from "../jobs";
 import { AIError } from "../ai/types";
+import { fitTweet, LINK_PLACEHOLDER, markdownToKdpHtml, personalize, stripMarkdown } from "../marketing-text";
 import { getOwnedBook } from "./ghostwriting";
 import { MARKETING_SCHEMA, marketingPrompt, type MarketingKitData } from "./prompts";
 
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
-/** Make sure the AI answer has the right shape (models sometimes drift). */
-function normalize(raw: Partial<MarketingKitData>): MarketingKitData {
+/** Make sure the AI answer has the right shape (models sometimes drift) and clean every text. */
+function normalize(raw: Partial<MarketingKitData>, book: { title: string; authorName: string }): MarketingKitData {
+  const plain = (v: unknown) => personalize(stripMarkdown(str(v)), book).trim();
+  const list = (v: unknown, max: number) => (Array.isArray(v) ? v : []).map(plain).filter(Boolean).slice(0, max);
   const kit: MarketingKitData = {
-    blurb: str(raw.blurb),
-    amazonDescription: str(raw.amazonDescription),
-    keywords: (Array.isArray(raw.keywords) ? raw.keywords : []).map(str).filter(Boolean).slice(0, 7),
-    categories: (Array.isArray(raw.categories) ? raw.categories : []).map(str).filter(Boolean).slice(0, 3),
+    blurb: plain(raw.blurb),
+    amazonDescription: personalize(markdownToKdpHtml(str(raw.amazonDescription)), book).trim(),
+    keywords: list(raw.keywords, 7),
+    categories: list(raw.categories, 3),
+    subtitles: list(raw.subtitles, 3).map((s) => s.replace(/^["“]|["”]$/g, "")),
     socialPosts: (Array.isArray(raw.socialPosts) ? raw.socialPosts : [])
-      .map((p) => ({ platform: str(p?.platform) || "Social", text: str(p?.text) }))
+      .map((p) => {
+        const platform = str(p?.platform) || "Social";
+        let text = plain(p?.text);
+        if (text && !text.includes(LINK_PLACEHOLDER)) text = `${text}\n\n${LINK_PLACEHOLDER}`;
+        if (/^(x|twitter)/i.test(platform)) text = fitTweet(text);
+        return { platform, text };
+      })
       .filter((p) => p.text)
       .slice(0, 5),
     adCopy: {
-      headline: str(raw.adCopy?.headline),
-      primaryText: str(raw.adCopy?.primaryText),
-      callToAction: str(raw.adCopy?.callToAction) || "Buy now",
+      headline: plain(raw.adCopy?.headline),
+      primaryText: plain(raw.adCopy?.primaryText),
+      callToAction: plain(raw.adCopy?.callToAction) || "Buy now",
     },
     emailSequence: (Array.isArray(raw.emailSequence) ? raw.emailSequence : [])
-      .map((e) => ({ subject: str(e?.subject), body: str(e?.body) }))
+      .map((e) => ({ subject: plain(e?.subject), body: plain(e?.body) }))
       .filter((e) => e.body)
       .slice(0, 3),
   };
@@ -43,7 +53,7 @@ export async function generateMarketingKit(userId: string, bookId: string) {
     { userId, bookId, type: "marketing.kit", cost: CREDIT_COSTS["marketing.kit"], description: `Marketing kit: ${book.title}` },
     async () => {
       const { data, provider } = await generateJSON<Partial<MarketingKitData>>({ prompt: marketingPrompt(book, outline), schema: MARKETING_SCHEMA });
-      const kit = normalize(data);
+      const kit = normalize(data, book);
       const saved = await db.marketingKit.create({ data: { userId, bookId, data: kit } });
       return { result: saved, provider, preview: kit.blurb };
     },

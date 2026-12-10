@@ -1,16 +1,23 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { z } from "zod";
 import { db } from "../db";
-import { CREDIT_COSTS, CHAPTER_TARGET_WORDS } from "../config";
-import { generateJSON, streamText, friendlyAIMessage } from "../ai";
-import { completeJob, failJob, runJob, startJob } from "../jobs";
+import { AUDIENCES, CHAPTER_LENGTHS, CREDIT_COSTS, chapterLength, type AudienceId, type ChapterLength } from "../config";
+import { AIError, generateJSON, generateText, streamText, type StreamEnd } from "../ai";
+import { completeJob, failJob, jobFailedError, runJob, startJob } from "../jobs";
 import { AppError } from "../errors";
-import { chapterPrompt, GHOSTWRITER_SYSTEM, OUTLINE_SCHEMA, outlinePrompt } from "./prompts";
+import { userMessage } from "../user-errors";
+import { isCompleteChapter, lastSentenceEnd, stripTitleLine } from "../chapter-check";
+import { saveChapterVersion } from "../chapter-versions";
+import { chapterPrompt, continuationPrompt, GHOSTWRITER_SYSTEM, OUTLINE_SCHEMA, outlinePrompt, recapPrompt } from "./prompts";
 
 export const bookInput = z.object({
   title: z.string().trim().min(1).max(200),
   genre: z.string().trim().min(1).max(100),
-  audience: z.string().trim().min(1).max(200),
+  audience: z.enum(AUDIENCES.map((a) => a.id) as [AudienceId, ...AudienceId[]], { message: "Please choose who the book is for" }),
+  audienceNote: z.string().trim().max(500).optional(),
+  chapterLength: z.enum(Object.keys(CHAPTER_LENGTHS) as [ChapterLength, ...ChapterLength[]]).optional(),
   idea: z.string().trim().min(10, "Please describe your idea in at least a sentence").max(5000),
 });
 
@@ -54,13 +61,48 @@ export async function generateOutline(userId: string, bookId: string, chapterCou
   );
 }
 
-/** Marker the client looks for when a stream fails mid-way. */
+const contentHash = (text: string) => createHash("sha1").update(text).digest("hex");
+
+/**
+ * The ~100-word recap of a written chapter (context for the next chapter).
+ * Made after a chapter is written; if the text changed since (manual edit), it is made again.
+ * Free and best-effort: returns "" if the AI is unavailable.
+ */
+export async function ensureRecap(chapterId: string): Promise<string> {
+  const ch = await db.chapter.findUnique({ where: { id: chapterId }, select: { id: true, number: true, title: true, content: true, recap: true, recapHash: true } });
+  if (!ch?.content.trim()) return "";
+  const hash = contentHash(ch.content);
+  if (ch.recap && ch.recapHash === hash) return ch.recap;
+  try {
+    const { text } = await generateText({ prompt: recapPrompt(ch), temperature: 0.3, maxTokens: 2000 });
+    const recap = text.replace(/\s+/g, " ").trim().slice(0, 1500);
+    if (recap) await db.chapter.updateMany({ where: { id: ch.id, content: ch.content }, data: { recap, recapHash: hash } });
+    return recap;
+  } catch (e) {
+    console.warn(`[ghostwriting] recap for chapter ${ch.id} failed:`, (e as Error).message);
+    return "";
+  }
+}
+
+/** Room for the target length (+15%) plus headroom for "thinking" models, whose reasoning counts as output. */
+const chapterMaxTokens = (targetWords: number) => Math.min(16000, Math.ceil(targetWords * 1.15 * 1.5) + 4000);
+
+/** If a chapter is cut off by the token limit, ask the AI to continue at most this many times. */
+const MAX_CONTINUATIONS = 2;
+
+/** Markers the client looks for in the chapter stream. */
 export const STREAM_ERROR_MARKER = "\n\n[[FP_ERROR]]";
+/** "Throw away what you have shown so far; the full text follows." */
+export const STREAM_RESET_MARKER = "[[FP_RESET]]";
+
+const lastWords = (text: string, n: number) => text.trim().split(/\s+/).slice(-n).join(" ");
+const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
 /**
  * Generate (or regenerate) one chapter and stream it to the browser.
- * Credits are taken before we start. The chapter is saved when the stream
- * finishes — even if the user closes the page. On failure we refund.
+ * Credits are taken before we start. If the AI stops because of the length limit, we ask it to
+ * continue (max 2 times). A chapter is only saved when it is complete — otherwise the job fails
+ * and the credits are refunded. Saving happens even if the user closes the page.
  */
 export async function streamChapter(userId: string, chapterId: string, instructions?: string) {
   const chapter = await db.chapter.findFirst({ where: { id: chapterId, book: { userId } }, include: { book: true } });
@@ -69,9 +111,12 @@ export async function streamChapter(userId: string, chapterId: string, instructi
   const outline = await db.chapter.findMany({
     where: { bookId: book.id },
     orderBy: { number: "asc" },
-    select: { number: true, title: true, summary: true, content: true },
+    select: { id: true, number: true, title: true, summary: true, content: true },
   });
-  const prev = outline.find((c) => c.number === chapter.number - 1);
+  const prev = outline.filter((c) => c.number < chapter.number && c.content.trim()).at(-1);
+  const isFinal = chapter.number === Math.max(...outline.map((c) => c.number));
+  const targetWords = chapterLength(book.chapterLength).words;
+  const maxTokens = chapterMaxTokens(targetWords);
 
   const job = await startJob({
     userId,
@@ -79,26 +124,34 @@ export async function streamChapter(userId: string, chapterId: string, instructi
     type: "ghostwriting.chapter",
     cost: CREDIT_COSTS["ghostwriting.chapter"],
     description: `Chapter ${chapter.number}: ${chapter.title}`.slice(0, 200),
-    input: { chapterId, instructions: instructions ?? null },
-  });
-
-  const prompt = chapterPrompt({
-    book,
-    outline,
-    chapter,
-    previousEnding: prev?.content ? prev.content.slice(-1200) : undefined,
-    targetWords: CHAPTER_TARGET_WORDS,
-    instructions: instructions?.slice(0, 1000),
+    input: { chapterId, instructions: instructions ?? null, targetWords },
   });
 
   // Start the AI before returning, so "busy" errors become a normal JSON error (with refund).
   let started: Awaited<ReturnType<typeof streamText>>;
   try {
-    started = await streamText({ system: GHOSTWRITER_SYSTEM, prompt, maxTokens: 8192 });
+    const previousRecap = prev?.number === chapter.number - 1 ? await ensureRecap(prev.id) : undefined;
+    const prompt = chapterPrompt({
+      book,
+      outline,
+      chapter,
+      previousRecap: previousRecap || undefined,
+      previousEnding: prev?.number === chapter.number - 1 ? lastWords(prev.content, 300) : undefined,
+      earlierEndings: outline
+        .filter((c) => c.number < chapter.number && c.content.trim())
+        .slice(-12)
+        .map((c) => c.content.trim().slice(-180).replace(/\s+/g, " ")),
+      targetWords,
+      instructions: instructions?.slice(0, 1000),
+    });
+    started = await streamText({ system: GHOSTWRITER_SYSTEM, prompt, maxTokens });
   } catch (err) {
     await failJob(job.id, err);
-    throw new AppError(friendlyAIMessage(err), 503, "AI_FAILED");
+    throw jobFailedError(err);
   }
+
+  // Make the recap for the next chapter once the response is finished (free, best-effort).
+  after(() => ensureRecap(chapter.id).then(() => undefined));
 
   const encoder = new TextEncoder();
   let clientGone = false;
@@ -113,20 +166,73 @@ export async function streamChapter(userId: string, chapterId: string, instructi
           clientGone = true;
         }
       };
+      let shown = ""; // what the browser currently shows
+      const show = (s: string) => {
+        shown += s;
+        send(s);
+      };
+      const reset = (s: string) => {
+        shown = s;
+        send(STREAM_RESET_MARKER + s);
+      };
+
+      const providers = [started.provider];
+      let stream = started.stream;
       let text = "";
       try {
-        for await (const piece of started.stream) {
-          text += piece;
-          send(piece);
+        for (let attempt = 0; ; attempt++) {
+          let end: StreamEnd;
+          let first = true;
+          while (true) {
+            const r = await stream.next();
+            if (r.done) {
+              end = r.value;
+              break;
+            }
+            let piece = r.value;
+            if (attempt > 0 && first) {
+              // Join the continuation to the text: new paragraph if the AI started one, else a space.
+              piece = (/^\s*\n/.test(piece) ? "\n\n" : " ") + piece.trimStart();
+              if (!piece.trim()) continue;
+            }
+            first = false;
+            text += piece;
+            show(piece);
+          }
+
+          if (!end.truncated && isCompleteChapter(text)) break;
+          if (attempt >= MAX_CONTINUATIONS) {
+            throw new AIError(`Chapter still incomplete after ${MAX_CONTINUATIONS} continuations (cut off by limit: ${end.truncated})`, "BAD_OUTPUT");
+          }
+          console.warn(`[ghostwriting] chapter ${chapter.id} incomplete (truncated: ${end.truncated}) — asking to continue`);
+          // Go back to the last full sentence and continue from there.
+          const cut = lastSentenceEnd(text);
+          if (cut > text.length * 0.5) text = text.slice(0, cut);
+          text = text.trimEnd();
+          reset(text);
+          const cont = await streamText({
+            system: GHOSTWRITER_SYSTEM,
+            prompt: continuationPrompt({ book, chapter, isFinal, textSoFar: text, wordsSoFar: countWords(text), targetWords }),
+            maxTokens,
+          });
+          providers.push(cont.provider);
+          stream = cont.stream;
         }
-        text = text.trim();
-        if (!text) throw new Error("Empty chapter");
-        await db.chapter.update({ where: { id: chapter.id }, data: { content: text } });
-        await db.book.update({ where: { id: book.id }, data: { status: "writing" } });
-        await completeJob(job.id, started.provider, text);
+
+        const final = stripTitleLine(text, chapter.title, chapter.number);
+        if (!final) throw new AIError("Empty chapter", "BAD_OUTPUT");
+        if (final !== shown.trim()) reset(final);
+
+        await db.$transaction(async (tx) => {
+          const current = await tx.chapter.findUniqueOrThrow({ where: { id: chapter.id }, select: { id: true, title: true, content: true } });
+          await saveChapterVersion(tx, current, "regenerate");
+          await tx.chapter.update({ where: { id: chapter.id }, data: { content: final } });
+          await tx.book.update({ where: { id: book.id }, data: { status: "writing" } });
+        });
+        await completeJob(job.id, [...new Set(providers)].join("+"), final);
       } catch (err) {
         await failJob(job.id, err);
-        send(STREAM_ERROR_MARKER + friendlyAIMessage(err));
+        send(STREAM_ERROR_MARKER + userMessage(err));
       } finally {
         if (!clientGone) controller.close();
       }
@@ -141,7 +247,6 @@ export async function streamChapter(userId: string, chapterId: string, instructi
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "no-store",
       "x-job-id": job.id,
-      "x-ai-provider": started.provider,
     },
   });
 }

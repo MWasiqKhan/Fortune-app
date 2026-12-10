@@ -48,6 +48,7 @@ model User {
   stripeCustomerId     String?   @unique
   stripeSubscriptionId String?   @unique
   planRenewsAt         DateTime?
+  invitedWith          String? // invite code used at signup (SIGNUP_MODE=invite)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -121,6 +122,11 @@ model Book {
   settings    Json? // front & back matter, print format, cover + narration options (see src/lib/book-settings.ts)
   coverFileId String? // final front cover (a BookFile)
 
+  audienceNote   String  @default("") // optional "more about your readers"
+  chapterLength  String  @default("medium") // short | medium | long (CHAPTER_LENGTHS in src/lib/config.ts)
+  bookLink       String  @default("") // store link (e.g. Amazon) used in marketing texts
+  audiobookVoice String? // the ONE narrator of this book's audiobook (set by the first narrated chapter)
+
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   chapters      Chapter[]
   jobs          Job[]
@@ -135,15 +141,32 @@ model Chapter {
   bookId    String
   number    Int
   title     String
-  summary   String   @default("")
+  summary   String   @default("") // outline: what should happen (written before the chapter)
   content   String   @default("")
+  recap     String   @default("") // ~100-word summary of the WRITTEN text, context for the next chapter
+  recapHash String   @default("") // hash of the `content` the recap was made from (different = stale)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  book  Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  files BookFile[]
+  book     Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  files    BookFile[]
+  versions ChapterVersion[]
 
   @@unique([bookId, number])
+}
+
+// Older texts of a chapter, saved before it is regenerated, edited or restored (last 10 are kept).
+model ChapterVersion {
+  id        String   @id @default(cuid())
+  chapterId String
+  title     String
+  content   String
+  reason    String // regenerate | edit | manual | restore
+  createdAt DateTime @default(now())
+
+  chapter Chapter @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+
+  @@index([chapterId, createdAt])
 }
 
 // Files we create for a book: cover art, final cover, EPUB, print PDFs, audiobook MP3s.
@@ -199,5 +222,17 @@ model Payment {
 model StripeEvent {
   id        String   @id // Stripe event id
   type      String
+  createdAt DateTime @default(now())
+}
+
+// Invite codes for SIGNUP_MODE=invite. Created by admins in the admin panel.
+model InviteCode {
+  id        String   @id @default(cuid())
+  code      String   @unique // stored UPPERCASE
+  maxUses   Int      @default(1)
+  uses      Int      @default(0)
+  active    Boolean  @default(true)
+  note      String   @default("")
+  createdBy String // admin email
   createdAt DateTime @default(now())
 }

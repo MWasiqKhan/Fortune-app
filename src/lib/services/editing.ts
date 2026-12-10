@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { db } from "../db";
 import { editingCost, EDITING_MAX_WORDS } from "../config";
-import { generateText } from "../ai";
+import { AIError, generateText } from "../ai";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
 import { EDIT_MODES, type EditMode } from "./prompts";
@@ -45,12 +45,14 @@ export async function runEdit(userId: string, input: z.infer<typeof editInput>) 
       input: { mode: input.mode, words, chapterId: input.chapterId ?? null },
     },
     async () => {
-      const { text: out, provider } = await generateText({
+      const { text: out, provider, truncated } = await generateText({
         system: mode.system,
         prompt: mode.prompt(text),
         temperature: input.mode === "proofread" ? 0.2 : 0.6,
         maxTokens: Math.min(16000, Math.ceil(words * 2) + 1500),
       });
+      // Never hand back a half-edited text (credits are refunded).
+      if (truncated) throw new AIError(`Edit was cut off by the token limit (${words} words)`, "BAD_OUTPUT", provider);
       const cleaned = out.trim().replace(/^"""\s*/, "").replace(/\s*"""$/, "");
       return { result: cleaned, provider, preview: cleaned };
     },

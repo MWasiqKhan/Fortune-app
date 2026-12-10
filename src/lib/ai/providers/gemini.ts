@@ -1,4 +1,4 @@
-import { AIError, httpError, readSSE, type TextProvider, type TextRequest } from "../types";
+import { AIError, httpError, readSSE, type StreamEnd, type TextProvider, type TextRequest } from "../types";
 import { modelList } from "./openai-compatible";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -79,18 +79,22 @@ async function call(path: string, req: TextRequest, signal: AbortSignal): Promis
   throw lastError;
 }
 
-async function* streamGemini(req: TextRequest): AsyncGenerator<string> {
+async function* streamGemini(req: TextRequest): AsyncGenerator<string, StreamEnd> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), firstTokenTimeoutMs());
   try {
     const res = await call("streamGenerateContent?alt=sse", req, ctrl.signal);
+    let finishReason = "";
     for await (const data of readSSE(res)) {
-      const text = textOf(JSON.parse(data) as GeminiChunk);
+      const chunk = JSON.parse(data) as GeminiChunk;
+      finishReason = chunk.candidates?.[0]?.finishReason || finishReason;
+      const text = textOf(chunk);
       if (text) {
         clearTimeout(timer);
         yield text;
       }
     }
+    return { truncated: finishReason === "MAX_TOKENS" };
   } catch (e) {
     if (ctrl.signal.aborted) {
       throw new AIError(`Gemini did not start answering within ${firstTokenTimeoutMs()}ms`, "UNAVAILABLE", "gemini");
@@ -107,9 +111,13 @@ export const gemini: TextProvider = {
 
   // Uses streaming internally too, so the "too slow to start" timeout also protects normal requests.
   async generate(req) {
-    let out = "";
-    for await (const piece of streamGemini(req)) out += piece;
-    return out;
+    const gen = streamGemini(req);
+    let text = "";
+    while (true) {
+      const r = await gen.next();
+      if (r.done) return { text, truncated: r.value.truncated };
+      text += r.value;
+    }
   },
 
   stream: streamGemini,

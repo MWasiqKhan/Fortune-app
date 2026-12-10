@@ -5,7 +5,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 
-export function AuthForm({ mode, bonus = 0 }: { mode: "login" | "signup"; bonus?: number }) {
+export function AuthForm({
+  mode,
+  bonus = 0,
+  inviteRequired = false,
+  inviteCode = "",
+}: {
+  mode: "login" | "signup";
+  bonus?: number;
+  inviteRequired?: boolean;
+  inviteCode?: string;
+}) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -35,6 +45,13 @@ export function AuthForm({ mode, bonus = 0 }: { mode: "login" | "signup"; bonus?
             <div>
               <label className="label" htmlFor="name">Name</label>
               <input id="name" name="name" className="input" autoComplete="name" />
+            </div>
+          )}
+          {mode === "signup" && inviteRequired && (
+            <div>
+              <label className="label" htmlFor="inviteCode">Invite code</label>
+              <input id="inviteCode" name="inviteCode" required defaultValue={inviteCode} className="input uppercase" autoComplete="off" />
+              <p className="mt-1 text-xs text-ink-soft">We are in private testing — you need an invite code to sign up.</p>
             </div>
           )}
           <div>

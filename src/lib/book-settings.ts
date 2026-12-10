@@ -23,6 +23,8 @@ export type BookSettings = {
   coverTextColor: string;
   // Audiobook
   narratorVoice: NarratorVoiceId;
+  // The author was offered Title Case for the title and chose to keep their own spelling
+  titleCaseDismissed: boolean;
 };
 
 export const DEFAULT_SETTINGS: BookSettings = {
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: BookSettings = {
   coverColor: "#14213d",
   coverTextColor: "#ffffff",
   narratorVoice: "warm_female",
+  titleCaseDismissed: false,
 };
 
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #14213d");
@@ -64,6 +67,7 @@ export const settingsInput = z
     coverColor: hex,
     coverTextColor: hex,
     narratorVoice: z.enum(NARRATOR_VOICES.map((v) => v.id) as [NarratorVoiceId, ...NarratorVoiceId[]]),
+    titleCaseDismissed: z.boolean(),
   })
   .partial();
 

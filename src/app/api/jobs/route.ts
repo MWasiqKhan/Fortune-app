@@ -9,7 +9,8 @@ export const GET = route(async () => {
     where: { userId: user.id },
     orderBy: { createdAt: "desc" },
     take: 50,
-    select: { id: true, type: true, status: true, cost: true, refunded: true, provider: true, createdAt: true, bookId: true, error: true },
+    // No `error` or `provider` here: technical details are for the admin panel only.
+    select: { id: true, type: true, status: true, cost: true, refunded: true, createdAt: true, bookId: true },
   });
   return NextResponse.json({ jobs });
 });

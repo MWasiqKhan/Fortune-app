@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { diffWords } from "@/lib/diff";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api } from "@/lib/client";
@@ -27,6 +28,7 @@ export function EditingStudio(props: {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [applied, setApplied] = useState(false);
+  const [showChanges, setShowChanges] = useState(true);
 
   const chapter = props.chapters.find((c) => c.id === chapterId);
   const words = source === "text" ? countWords(text) : chapter?.words ?? 0;
@@ -51,11 +53,19 @@ export function EditingStudio(props: {
 
   async function applyToChapter() {
     if (!result || !chapterId) return;
-    if (!confirm("Replace the chapter text with the edited version?")) return;
-    await api(`/api/chapters/${chapterId}`, { content: result.result }, "PATCH");
-    setApplied(true);
-    router.refresh();
+    if (!confirm("Replace the chapter text with the edited version? The current text is kept in the chapter's Version history.")) return;
+    setError("");
+    try {
+      await api(`/api/chapters/${chapterId}`, { content: result.result, reason: "edit" }, "PATCH");
+      setApplied(true);
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
+
+  const diff = useMemo(() => (result && result.mode !== "developmental" ? diffWords(result.original, result.result) : null), [result]);
+  const changes = diff?.filter((p) => p.t !== "=" && p.s.trim()).length ?? 0;
 
   return (
     <div className="space-y-6">
@@ -121,7 +131,31 @@ export function EditingStudio(props: {
                 )}
               </div>
             </div>
-            <div className="prose-book max-h-[70vh] overflow-y-auto">{result.result}</div>
+            {diff && showChanges ? (
+              <div className="prose-book max-h-[70vh] overflow-y-auto whitespace-pre-wrap">
+                {diff.map((p, i) =>
+                  p.t === "=" ? (
+                    <span key={i}>{p.s}</span>
+                  ) : p.t === "-" ? (
+                    <del key={i} className="rounded bg-red-100 text-red-700">{p.s}</del>
+                  ) : (
+                    <ins key={i} className="rounded bg-green-100 text-green-800 no-underline">{p.s}</ins>
+                  ),
+                )}
+              </div>
+            ) : (
+              <div className="prose-book max-h-[70vh] overflow-y-auto whitespace-pre-wrap">{result.result}</div>
+            )}
+            {diff && (
+              <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+                <input type="checkbox" checked={showChanges} onChange={(e) => setShowChanges(e.target.checked)} />
+                Highlight changes ({changes} change{changes === 1 ? "" : "s"}: <span className="text-red-700 line-through">removed</span>{" "}
+                <span className="text-green-800">added</span>)
+              </label>
+            )}
+            {applied && (
+              <p className="mt-2 text-xs text-green-800">Saved into the chapter ✓ The old text is in the chapter&apos;s Version history.</p>
+            )}
             <p className="mt-3 text-xs text-ink-soft">Used {result.cost} credits for {result.words.toLocaleString()} words.</p>
           </section>
         </div>

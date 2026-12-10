@@ -1,33 +1,52 @@
 import "server-only";
 import { db } from "../db";
-import { CREDIT_COSTS, NARRATOR_VOICES } from "../config";
+import { audiobookCost, CREDIT_COSTS, NARRATOR_VOICES } from "../config";
 import { synthesizeSpeech } from "../ai";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
 import { addBookFile } from "../book-files";
 import { readSettings } from "../book-settings";
 
-const voiceOrDefault = (id: string | undefined, fallback: string) => NARRATOR_VOICES.find((v) => v.id === id)?.id ?? fallback;
+const isVoice = (id: string | null | undefined) => NARRATOR_VOICES.some((v) => v.id === id);
+export const voiceLabel = (id: string | null | undefined) => NARRATOR_VOICES.find((v) => v.id === id)?.label ?? "";
 
-/** Narrate one chapter to MP3 (replaces any older narration of that chapter). */
+/** Exactly what the narrator reads for a chapter (the price is based on its length). */
+export const narrationText = (ch: { number: number; title: string; content: string }) => `Chapter ${ch.number}. ${ch.title}.\n\n${ch.content.trim()}`;
+
+/** Credits to narrate this chapter. */
+export const narrationCost = (ch: { number: number; title: string; content: string }) => audiobookCost(narrationText(ch).length);
+
+/**
+ * Narrate one chapter to MP3 (replaces any older narration of that chapter).
+ * One audiobook = one narrator: the first narrated chapter sets `book.audiobookVoice`, and
+ * any other voice is refused until the author switches the whole book (setAudiobookVoice).
+ */
 export async function narrateChapter(userId: string, chapterId: string, voiceId?: string) {
   const chapter = await db.chapter.findFirst({ where: { id: chapterId, book: { userId } }, include: { book: true } });
   if (!chapter) throw new AppError("Chapter not found.", 404, "NOT_FOUND");
   if (!chapter.content.trim()) throw new AppError("This chapter is empty — write it first.");
-  const settings = readSettings(chapter.book.settings);
-  const voice = voiceOrDefault(voiceId, settings.narratorVoice);
+  const { book } = chapter;
+  const locked = isVoice(book.audiobookVoice) ? book.audiobookVoice! : null;
+  const voice = isVoice(voiceId) ? voiceId! : (locked ?? readSettings(book.settings).narratorVoice);
+  if (locked && voice !== locked) {
+    throw new AppError(
+      `This audiobook is narrated by "${voiceLabel(locked)}". To use "${voiceLabel(voice)}", re-narrate all chapters with the new voice.`,
+      409,
+      "VOICE_MISMATCH",
+    );
+  }
+  const text = narrationText(chapter);
 
   return runJob(
     {
       userId,
       bookId: chapter.bookId,
       type: "audiobook.chapter",
-      cost: CREDIT_COSTS["audiobook.perChapter"],
-      description: `Audiobook: chapter ${chapter.number}`,
-      input: { chapterId, voice },
+      cost: audiobookCost(text.length),
+      description: `Audiobook chapter ${chapter.number}`,
+      input: { chapterId, voice, chars: text.length },
     },
     async () => {
-      const text = `Chapter ${chapter.number}. ${chapter.title}.\n\n${chapter.content}`;
       const audio = await synthesizeSpeech({ text, voiceId: voice });
       const n = String(chapter.number).padStart(2, "0");
       const safeTitle = chapter.title.replace(/[^\w\- ]+/g, "").trim().slice(0, 50);
@@ -41,14 +60,30 @@ export async function narrateChapter(userId: string, chapterId: string, voiceId?
         replace: true,
         meta: { seconds: audio.seconds, voice, provider: audio.provider, filename: `${n} - ${safeTitle || "Chapter"}.mp3` },
       });
+      // The first narrated chapter decides the narrator of the whole audiobook.
+      if (!locked) await db.book.updateMany({ where: { id: book.id, audiobookVoice: null }, data: { audiobookVoice: voice } });
       return { result: { fileId: file.id, seconds: audio.seconds }, provider: audio.provider, preview: `${audio.seconds}s of audio` };
     },
   );
 }
 
+/**
+ * Change the narrator of the whole audiobook (free). The author has confirmed that all chapters
+ * will be narrated again with this voice; chapters with the old voice are flagged until redone.
+ */
+export async function setAudiobookVoice(userId: string, bookId: string, voiceId: string) {
+  if (!isVoice(voiceId)) throw new AppError("Unknown narrator voice.");
+  const book = await db.book.findFirst({ where: { id: bookId, userId }, select: { id: true, settings: true } });
+  if (!book) throw new AppError("Book not found.", 404, "NOT_FOUND");
+  await db.book.update({
+    where: { id: bookId },
+    data: { audiobookVoice: voiceId, settings: { ...readSettings(book.settings), narratorVoice: voiceId as never } },
+  });
+}
+
 /** A short voice sample so the author can pick a narrator. */
 export async function previewVoice(userId: string, voiceId: string) {
-  const voice = voiceOrDefault(voiceId, NARRATOR_VOICES[0].id);
+  const voice = isVoice(voiceId) ? voiceId : NARRATOR_VOICES[0].id;
   return runJob(
     { userId, type: "audiobook.preview", cost: CREDIT_COSTS["audiobook.preview"], description: "Narrator voice sample", input: { voice } },
     async () => {

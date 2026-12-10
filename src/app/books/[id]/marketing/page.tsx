@@ -5,7 +5,8 @@ import { pageUser } from "@/lib/auth";
 import { CREDIT_COSTS } from "@/lib/config";
 import type { MarketingKitData } from "@/lib/services/prompts";
 import { fmtDate } from "@/lib/format";
-import { GenerateKitButton, CopyButton } from "./MarketingClient";
+import { LINK_PLACEHOLDER, personalize, stripMarkdown, withLink } from "@/lib/marketing-text";
+import { BookLinkForm, CopyButton, GenerateKitButton, UseSubtitleButton } from "./MarketingClient";
 
 function Block({ title, copy, children }: { title: string; copy: string; children: React.ReactNode }) {
   return (
@@ -30,6 +31,11 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
   const latest = book.marketingKits[0];
   const kit = latest?.data as MarketingKitData | undefined;
 
+  // Older kits may still contain markdown or "[Author Name]" — clean them on display, then put in the real link.
+  const plain = (s: string) => withLink(personalize(stripMarkdown(s), book), book.bookLink);
+  const html = (s: string) => withLink(personalize(s, book), book.bookLink);
+  const needsLink = Boolean(kit) && !book.bookLink && JSON.stringify(kit).includes(LINK_PLACEHOLDER);
+
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
@@ -41,23 +47,48 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
         <GenerateKitButton bookId={book.id} cost={CREDIT_COSTS["marketing.kit"]} again={Boolean(kit)} />
       </div>
 
+      <section className={`card space-y-2 ${needsLink ? "border-gold bg-gold-soft" : ""}`}>
+        <h2 className="font-semibold">🔗 Your book link</h2>
+        <p className="text-sm text-ink-soft">
+          {needsLink ? (
+            <>
+              <b>Add your book link</b> (e.g. your Amazon page). Until then, posts and emails show <code>{LINK_PLACEHOLDER}</code> where the link goes.
+            </>
+          ) : (
+            "Set it once — every post and email in the kit uses it."
+          )}
+        </p>
+        <BookLinkForm bookId={book.id} initial={book.bookLink} />
+        {!book.authorName && (
+          <p className="text-xs text-ink-soft">
+            Tip: add the author name on the{" "}
+            <Link href={`/books/${book.id}/manuscript`} className="underline">
+              Manuscript page
+            </Link>{" "}
+            before generating, so the emails are signed with it.
+          </p>
+        )}
+      </section>
+
       {!kit ? (
         <div className="card py-10 text-center muted">
-          You&apos;ll get: back-cover blurb · Amazon description · 7 KDP keywords · 5 social posts · ad copy · 3-email launch sequence.
-          <br />Tip: generate the outline first for a better kit.
+          You&apos;ll get: back-cover blurb · Amazon description · 7 KDP keywords · categories · subtitle ideas · 5 social posts · ad copy · 3-email
+          launch sequence.
+          <br />
+          Tip: generate the outline first for a better kit.
         </div>
       ) : (
         <>
-          <Block title="Back-cover blurb" copy={kit.blurb}>
-            <p className="prose-book">{kit.blurb}</p>
+          <Block title="Back-cover blurb" copy={plain(kit.blurb)}>
+            <p className="prose-book">{plain(kit.blurb)}</p>
           </Block>
-          <Block title="Amazon description (HTML)" copy={kit.amazonDescription}>
-            <pre className="overflow-x-auto rounded-lg bg-paper p-3 text-sm whitespace-pre-wrap">{kit.amazonDescription}</pre>
+          <Block title="Amazon description (HTML)" copy={html(kit.amazonDescription)}>
+            <pre className="overflow-x-auto rounded-lg bg-paper p-3 text-sm whitespace-pre-wrap">{html(kit.amazonDescription)}</pre>
           </Block>
-          <Block title="7 KDP keywords" copy={kit.keywords.join("\n")}>
+          <Block title="7 KDP keywords" copy={kit.keywords.map(plain).join("\n")}>
             <ol className="flex flex-wrap gap-2">
               {kit.keywords.map((k, i) => (
-                <li key={i} className="badge bg-gold-soft px-3 py-1 text-sm text-ink">{k}</li>
+                <li key={i} className="badge bg-gold-soft px-3 py-1 text-sm text-ink">{plain(k)}</li>
               ))}
             </ol>
           </Block>
@@ -68,30 +99,47 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
               </ul>
             </Block>
           )}
-          <Block title="Social posts" copy={kit.socialPosts.map((p) => `[${p.platform}]\n${p.text}`).join("\n\n")}>
+          {kit.subtitles && kit.subtitles.length > 0 && (
+            <Block title="Subtitle ideas" copy={kit.subtitles.map(plain).join("\n")}>
+              <ul className="space-y-2 text-sm">
+                {kit.subtitles.map((s, i) => (
+                  <li key={i} className="flex items-center justify-between gap-2">
+                    <span>{plain(s)}</span>
+                    <UseSubtitleButton bookId={book.id} subtitle={plain(s)} current={book.subtitle === plain(s)} />
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+          <Block title="Social posts" copy={kit.socialPosts.map((p) => `[${p.platform}]\n${plain(p.text)}`).join("\n\n")}>
             <div className="space-y-3">
               {kit.socialPosts.map((p, i) => (
                 <div key={i} className="rounded-lg bg-paper p-3">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="text-xs font-bold text-gold uppercase">{p.platform}</span>
-                    <CopyButton text={p.text} small />
+                    <CopyButton text={plain(p.text)} small />
                   </div>
-                  <p className="text-sm whitespace-pre-wrap">{p.text}</p>
+                  <p className="text-sm whitespace-pre-wrap">{plain(p.text)}</p>
                 </div>
               ))}
             </div>
           </Block>
-          <Block title="Ad copy" copy={`${kit.adCopy.headline}\n\n${kit.adCopy.primaryText}\n\n[${kit.adCopy.callToAction}]`}>
-            <p className="font-bold">{kit.adCopy.headline}</p>
-            <p className="mt-2 text-sm whitespace-pre-wrap">{kit.adCopy.primaryText}</p>
-            <span className="badge mt-3 bg-ink px-3 py-1 text-white">{kit.adCopy.callToAction}</span>
+          <Block title="Ad copy" copy={`${plain(kit.adCopy.headline)}\n\n${plain(kit.adCopy.primaryText)}\n\n[${plain(kit.adCopy.callToAction)}]`}>
+            <p className="font-bold">{plain(kit.adCopy.headline)}</p>
+            <p className="mt-2 text-sm whitespace-pre-wrap">{plain(kit.adCopy.primaryText)}</p>
+            <span className="badge mt-3 bg-ink px-3 py-1 text-white">{plain(kit.adCopy.callToAction)}</span>
           </Block>
-          <Block title="Launch email sequence" copy={kit.emailSequence.map((e, i) => `Email ${i + 1}: ${e.subject}\n\n${e.body}`).join("\n\n---\n\n")}>
+          <Block
+            title="Launch email sequence"
+            copy={kit.emailSequence.map((e, i) => `Email ${i + 1}: ${plain(e.subject)}\n\n${plain(e.body)}`).join("\n\n---\n\n")}
+          >
             <div className="space-y-3">
               {kit.emailSequence.map((e, i) => (
                 <details key={i} className="rounded-lg bg-paper p-3" open={i === 0}>
-                  <summary className="cursor-pointer text-sm font-semibold">Email {i + 1}: {e.subject}</summary>
-                  <p className="mt-2 text-sm whitespace-pre-wrap">{e.body}</p>
+                  <summary className="cursor-pointer text-sm font-semibold">
+                    Email {i + 1}: {plain(e.subject)}
+                  </summary>
+                  <p className="mt-2 text-sm whitespace-pre-wrap">{plain(e.body)}</p>
                 </details>
               ))}
             </div>

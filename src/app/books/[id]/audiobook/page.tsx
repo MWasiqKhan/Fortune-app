@@ -5,6 +5,7 @@ import { pageUser } from "@/lib/auth";
 import { readSettings } from "@/lib/book-settings";
 import { CREDIT_COSTS, NARRATOR_VOICES } from "@/lib/config";
 import { fileUrl } from "@/lib/book-files";
+import { narrationCost } from "@/lib/services/audiobook";
 import { AudiobookStudio } from "./AudiobookStudio";
 
 export default async function AudiobookPage({ params }: PageProps<"/books/[id]/audiobook">) {
@@ -28,6 +29,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
       number: c.number,
       title: c.title,
       minutes: Math.max(1, Math.round(c.content.trim().split(/\s+/).length / 155)), // narration ≈ 155 words/min
+      cost: narrationCost(c),
       audio: audio ? { url: fileUrl(audio.id), download: fileUrl(audio.id, true), seconds: meta.seconds ?? 0, voice: meta.voice ?? "" } : null,
     };
   });
@@ -37,7 +39,10 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
       <div>
         <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
         <h1 className="h1 mt-2">Audiobook</h1>
-        <p className="muted">An AI narrator reads each chapter and you get one MP3 per chapter. {CREDIT_COSTS["audiobook.perChapter"]} credits per chapter.</p>
+        <p className="muted">
+          An AI narrator reads each chapter and you get one MP3 per chapter. {CREDIT_COSTS["audiobook.per1000Chars"]} credits per 1,000 characters (at
+          least {CREDIT_COSTS["audiobook.minPerChapter"]} per chapter) — you see the exact price before you start.
+        </p>
       </div>
 
       {chapters.length === 0 ? (
@@ -47,8 +52,8 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
           bookId={book.id}
           chapters={chapters}
           voices={NARRATOR_VOICES.map((v) => ({ id: v.id, label: v.label }))}
-          defaultVoice={settings.narratorVoice}
-          costPerChapter={CREDIT_COSTS["audiobook.perChapter"]}
+          lockedVoice={NARRATOR_VOICES.some((v) => v.id === book.audiobookVoice) ? book.audiobookVoice : null}
+          defaultVoice={book.audiobookVoice ?? settings.narratorVoice}
           previewCost={CREDIT_COSTS["audiobook.preview"]}
         />
       )}

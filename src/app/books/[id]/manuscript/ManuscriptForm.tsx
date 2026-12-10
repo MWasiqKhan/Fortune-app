@@ -69,7 +69,7 @@ export function ManuscriptForm(props: {
           </div>
           <div>
             <label className="label">Subtitle (optional)</label>
-            <input value={subtitle} onChange={(e) => { setSubtitle(e.target.value); setSaved(false); }} className="input" placeholder="e.g. A Novel" />
+            <input value={subtitle} onChange={(e) => { setSubtitle(e.target.value); setSaved(false); }} className="input" placeholder="Optional — the Marketing kit suggests subtitles that fit your readers" />
           </div>
           <div>
             <label className="label">Author name (as printed on the book) *</label>

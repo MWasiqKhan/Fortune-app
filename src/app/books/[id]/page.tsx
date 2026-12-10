@@ -2,11 +2,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
-import { CREDIT_COSTS, DEFAULT_CHAPTER_COUNT } from "@/lib/config";
+import { AUDIENCES, audienceLabel, CHAPTER_LENGTHS, CREDIT_COSTS, DEFAULT_CHAPTER_COUNT } from "@/lib/config";
+import { readSettings } from "@/lib/book-settings";
+import { titleCase } from "@/lib/marketing-text";
+import { isCompleteChapter } from "@/lib/chapter-check";
 import { countWords } from "@/lib/services/editing";
 import { fmtNum } from "@/lib/format";
 import { BookJourney, type JourneyStep } from "@/components/BookJourney";
-import { OutlineButton, ExportButtons, DeleteBookButton } from "./BookActions";
+import { OutlineButton, ExportButtons, DeleteBookButton, BookBasicsForm, TitleCaseHint } from "./BookActions";
 
 export default async function BookPage({ params }: PageProps<"/books/[id]">) {
   const user = await pageUser();
@@ -26,6 +29,8 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
   const narrated = book.files.filter((f) => f.kind === "audio_chapter").length;
   const hasFiles = book.files.some((f) => f.kind === "epub");
   const base = `/books/${book.id}`;
+  const settings = readSettings(book.settings);
+  const suggestedTitle = titleCase(book.title);
 
   const steps: JourneyStep[] = [
     {
@@ -76,9 +81,14 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
         <Link href="/books" className="text-sm text-ink-soft hover:underline">← My books</Link>
         <h1 className="h1 mt-2">{book.title}</h1>
         <p className="muted">
-          {book.genre} · for {book.audience}
+          {book.genre} · for {audienceLabel(book.audience)}
           {book.authorName && ` · by ${book.authorName}`}
         </p>
+        {suggestedTitle !== book.title && !settings.titleCaseDismissed && (
+          <div className="mt-3">
+            <TitleCaseHint bookId={book.id} suggestion={suggestedTitle} />
+          </div>
+        )}
       </div>
 
       <BookJourney steps={steps} />
@@ -113,6 +123,11 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
                         <span className="block font-semibold">{c.title}</span>
                         <span className="line-clamp-2 block text-sm text-ink-soft">{c.summary}</span>
                       </span>
+                      {c.content.trim() && !isCompleteChapter(c.content) && (
+                        <span className="badge shrink-0 bg-red-50 text-red-700" title="The last sentence is not finished — regenerate or fix it">
+                          ⚠ ends mid-sentence
+                        </span>
+                      )}
                       <span className={`badge shrink-0 ${c.content.trim() ? "bg-green-100 text-green-800" : "bg-paper text-ink-soft"}`}>
                         {c.content.trim() ? `${fmtNum(countWords(c.content))} w` : "Not written"}
                       </span>
@@ -128,6 +143,18 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
           <section className="card">
             <h3 className="font-semibold">Your idea</h3>
             <p className="mt-2 text-sm whitespace-pre-wrap text-ink-soft">{book.idea}</p>
+          </section>
+          <section className="card">
+            <h3 className="font-semibold">🎯 Readers & chapter length</h3>
+            <p className="mt-1 muted">Used by the AI for the outline, every chapter, the cover and the marketing kit.</p>
+            <BookBasicsForm
+              bookId={book.id}
+              audience={book.audience}
+              audienceNote={book.audienceNote}
+              chapterLength={book.chapterLength}
+              audiences={AUDIENCES.map((a) => ({ id: a.id, label: a.label }))}
+              lengths={Object.entries(CHAPTER_LENGTHS).map(([id, l]) => ({ id, label: l.label }))}
+            />
           </section>
           <section className="card">
             <h3 className="font-semibold">📄 Quick export</h3>

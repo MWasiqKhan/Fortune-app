@@ -2,8 +2,9 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { lockUser, refundJob, spendCredits } from "./credits";
-import { AIError, friendlyAIMessage } from "./ai";
+import { checkDailyLimits } from "./access";
 import { AppError } from "./errors";
+import { errorStatus, JobTimeoutError, refundReason, technicalDetail, userMessage } from "./user-errors";
 
 export type JobStart = {
   userId: string;
@@ -14,10 +15,11 @@ export type JobStart = {
   input?: Prisma.InputJsonValue;
 };
 
-/** Step 1: create the job and take the credits in ONE transaction. Throws if not enough credits. */
+/** Step 1: check daily limits, create the job and take the credits in ONE transaction. Throws if not enough credits. */
 export async function startJob(s: JobStart) {
   return db.$transaction(async (tx) => {
     await lockUser(tx, s.userId); // lock first → parallel jobs for the same user queue up instead of deadlocking
+    await checkDailyLimits(tx, s.userId, s.type, s.cost);
     const job = await tx.job.create({
       data: { userId: s.userId, type: s.type, cost: s.cost, bookId: s.bookId, input: s.input },
     });
@@ -33,11 +35,21 @@ export async function completeJob(jobId: string, provider: string | null, output
   });
 }
 
-/** Step 3 (on failure): mark failed and refund automatically. */
+/**
+ * Step 3 (on failure): mark failed and refund automatically.
+ * The full technical error goes to the Job record (admin only) and the server log;
+ * the credit history only gets a short, customer-safe reason.
+ */
 export async function failJob(jobId: string, err: unknown) {
-  const msg = err instanceof Error ? err.message : String(err);
-  await db.job.update({ where: { id: jobId }, data: { status: "FAILED", error: msg.slice(0, 1000) } }).catch(() => {});
-  await refundJob(jobId, msg.slice(0, 120)).catch((e) => console.error("[jobs] refund failed", jobId, e));
+  const detail = technicalDetail(err);
+  console.error(`[jobs] job ${jobId} failed:`, detail);
+  await db.job.update({ where: { id: jobId }, data: { status: "FAILED", error: detail.slice(0, 2000) } }).catch(() => {});
+  await refundJob(jobId, refundReason(err)).catch((e) => console.error("[jobs] refund failed", jobId, e));
+}
+
+/** The error to send to the browser after a failed job: always friendly, never provider details. */
+export function jobFailedError(err: unknown) {
+  return err instanceof AppError ? err : new AppError(userMessage(err), errorStatus(err), "AI_FAILED");
 }
 
 /**
@@ -55,8 +67,7 @@ export async function runJob<T>(
     return result;
   } catch (err) {
     await failJob(job.id, err);
-    if (err instanceof AppError) throw err;
-    throw new AppError(friendlyAIMessage(err), err instanceof AIError && err.code === "RATE_LIMIT" ? 429 : 502, "AI_FAILED");
+    throw jobFailedError(err);
   }
 }
 
@@ -67,5 +78,5 @@ export async function refundStaleJobs(userId?: string) {
     select: { id: true },
     take: 50,
   });
-  for (const j of stale) await failJob(j.id, new Error("Job timed out"));
+  for (const j of stale) await failJob(j.id, new JobTimeoutError());
 }

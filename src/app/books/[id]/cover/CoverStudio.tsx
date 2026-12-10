@@ -347,7 +347,8 @@ export function CoverStudio(props: {
 
           <div className="rounded-xl border border-line p-3">
             <p className="text-sm font-semibold">🖼️ Or upload your own picture (free)</p>
-            <p className="text-xs text-ink-soft">PNG, JPG or WEBP, max 4 MB. Portrait pictures work best. Only use images you have the rights to.</p>
+            <p className="mt-1 rounded-lg bg-gold-soft px-2 py-1.5 text-xs">💡 Use a picture with <b>no text on it</b> — we add your title and name in step 3.</p>
+            <p className="mt-1 text-xs text-ink-soft">PNG, JPG or WEBP, max 4 MB. Portrait pictures work best. Only use images you have the rights to.</p>
             <input
               type="file"
               accept="image/png,image/jpeg,image/webp"

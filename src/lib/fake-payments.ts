@@ -4,11 +4,14 @@ import { db } from "./db";
 import { getTopup, PLANS } from "./config";
 import { expirePlanCredits, grantTopup, resetPlanCredits } from "./credits";
 import { AppError } from "./errors";
+import { canUseSimulatedPayments } from "./access";
 
 /**
  * Payments mode:
  *  - "stripe": real Stripe Checkout (test mode)
- *  - "fake":   no card needed — clicking Buy instantly gives the credits (for early testers)
+ *  - "fake":   no card needed — clicking Buy instantly gives the credits. Only for admins and
+ *              TEST_USER_EMAILS, and only when SIMULATED_PAYMENTS=true (see canUseSimulatedPayments).
+ *              Everyone else sees "Payments coming soon".
  * Default: "stripe" if STRIPE_SECRET_KEY is set, otherwise "fake".
  */
 export function paymentsMode(): "stripe" | "fake" {
@@ -54,10 +57,17 @@ export async function fakeCancel(userId: string) {
   });
 }
 
-/** Simulated monthly renewal: when the period is over, reset plan credits (like a paid invoice would). */
+/**
+ * Simulated monthly renewal: when the period is over, reset plan credits (like a paid invoice would).
+ * People who may no longer use simulated payments are moved back to Free instead (no free refills).
+ */
 export async function renewFakePlanIfDue(userId: string) {
   if (paymentsMode() !== "fake") return;
-  const user = await db.user.findUnique({ where: { id: userId }, select: { plan: true, planRenewsAt: true, stripeSubscriptionId: true } });
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { email: true, role: true, plan: true, planRenewsAt: true, stripeSubscriptionId: true },
+  });
   if (!user || user.plan === "free" || user.stripeSubscriptionId || !user.planRenewsAt || user.planRenewsAt > new Date()) return;
-  await fakeCheckout(userId, "plan", user.plan);
+  if (canUseSimulatedPayments(user)) await fakeCheckout(userId, "plan", user.plan);
+  else await fakeCancel(userId);
 }

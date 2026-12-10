@@ -4,8 +4,11 @@ import { pageAdmin } from "@/lib/auth";
 import { daysAgo, fmtDate, fmtMoney, fmtNum, jobLabel } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
 import { AdjustCredits } from "./AdjustCredits";
+import { CopyLink, CreateInvite, ToggleInvite } from "./Invites";
+import { chapterEnding, isCompleteChapter } from "@/lib/chapter-check";
+import { dailyLimits, signupMode } from "@/lib/access";
 
-const TABS = ["overview", "users", "jobs", "payments"] as const;
+const TABS = ["overview", "users", "jobs", "payments", "invites", "content"] as const;
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   await pageAdmin();
@@ -19,7 +22,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       <nav className="flex gap-2 overflow-x-auto">
         {TABS.map((t) => (
           <Link key={t} href={`/admin?tab=${t}`} className={`${tab === t ? "btn-primary" : "btn-outline"} capitalize`}>
-            {t}
+            {t === "content" ? "Content check" : t}
           </Link>
         ))}
       </nav>
@@ -27,6 +30,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       {tab === "users" && <Users q={q} />}
       {tab === "jobs" && <Jobs />}
       {tab === "payments" && <Payments />}
+      {tab === "invites" && <Invites />}
+      {tab === "content" && <ContentCheck />}
     </div>
   );
 }
@@ -139,7 +144,12 @@ async function Jobs() {
               <td className="p-3">{jobLabel(j.type)}</td>
               <td className="p-3">
                 <StatusBadge status={j.status} refunded={j.refunded} />
-                {j.error && <p className="mt-1 max-w-[260px] truncate text-xs text-red-700">{j.error}</p>}
+                {j.error && (
+                  <details className="mt-1 max-w-[320px] text-xs text-red-700">
+                    <summary className="cursor-pointer truncate">{j.error.split("\n")[0]}</summary>
+                    <pre className="mt-1 whitespace-pre-wrap break-words">{j.error}</pre>
+                  </details>
+                )}
               </td>
               <td className="p-3">{j.provider ?? "—"}</td>
               <td className="p-3 text-right">{j.cost}</td>
@@ -172,6 +182,85 @@ async function Payments() {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+async function Invites() {
+  const invites = await db.inviteCode.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
+  const mode = signupMode();
+  return (
+    <div className="space-y-4">
+      <p className={`rounded-lg p-3 text-sm ${mode === "invite" ? "bg-green-50 text-green-800" : "bg-gold-soft"}`}>
+        Sign-up mode: <b>{mode}</b>.{" "}
+        {mode === "invite"
+          ? "New users need one of these codes to sign up."
+          : 'Anyone can sign up. Set SIGNUP_MODE="invite" in the environment variables to require a code.'}
+      </p>
+      <CreateInvite />
+      <div className="card overflow-x-auto p-0">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="bg-paper text-left text-xs text-ink-soft">
+            <tr><th className="p-3">Code</th><th className="p-3">Used</th><th className="p-3">Note</th><th className="p-3">Created</th><th className="p-3"></th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {invites.length === 0 && <tr><td className="p-4 muted" colSpan={5}>No invite codes yet.</td></tr>}
+            {invites.map((i) => (
+              <tr key={i.id} className={i.active ? "" : "opacity-50"}>
+                <td className="p-3 font-mono font-semibold">{i.code}</td>
+                <td className="p-3">{i.uses} / {i.maxUses}</td>
+                <td className="p-3">{i.note || "—"}</td>
+                <td className="p-3 whitespace-nowrap">{fmtDate(i.createdAt)}</td>
+                <td className="p-3">
+                  <div className="flex justify-end gap-2">
+                    <CopyLink code={i.code} />
+                    <ToggleInvite id={i.id} active={i.active} />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Chapters whose text ends mid-sentence (e.g. cut off by the AI's token limit before this was detected). */
+async function ContentCheck() {
+  const chapters = await db.chapter.findMany({
+    where: { NOT: { content: "" } },
+    select: { id: true, number: true, title: true, content: true, updatedAt: true, book: { select: { id: true, title: true, user: { select: { email: true } } } } },
+    orderBy: { updatedAt: "desc" },
+    take: 5000,
+  });
+  const bad = chapters.filter((c) => !isCompleteChapter(c.content));
+  const limits = dailyLimits();
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink-soft">
+        Checked the {fmtNum(chapters.length)} most recently changed written chapters. <b>{fmtNum(bad.length)}</b> end mid-sentence.
+        The owner can open the chapter and regenerate it (or fix the last sentence and save). Daily limits now: {limits.perUserJobs} AI jobs per user,
+        {" "}{fmtNum(limits.globalCredits)} credits of AI work for all users together.
+      </p>
+      <div className="card overflow-x-auto p-0">
+        <table className="w-full min-w-[640px] text-sm">
+          <thead className="bg-paper text-left text-xs text-ink-soft">
+            <tr><th className="p-3">Book</th><th className="p-3">Chapter</th><th className="p-3">Owner</th><th className="p-3">Ends with</th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {bad.length === 0 && <tr><td className="p-4 muted" colSpan={4}>All chapters end with a complete sentence ✓</td></tr>}
+            {bad.map((c) => (
+              <tr key={c.id}>
+                <td className="p-3">{c.book.title}</td>
+                <td className="p-3">{c.number}. {c.title}</td>
+                <td className="max-w-[200px] truncate p-3">{c.book.user.email}</td>
+                <td className="p-3 font-mono text-xs text-red-700">{chapterEnding(c.content)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

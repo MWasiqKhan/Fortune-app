@@ -1,17 +1,28 @@
 /** All AI prompts in one place, so they are easy to improve. */
+import { getAudience } from "../config";
 
-type BookInfo = { title: string; genre: string; audience: string; idea: string };
+export type BookInfo = { title: string; genre: string; audience: string; audienceNote?: string; idea: string; authorName?: string };
+
+/** Audience + reading-level rules. Older books have free-text audiences — use them as they are. */
+export const audienceText = (b: BookInfo) => {
+  const a = getAudience(b.audience);
+  const base = a ? `${a.label}. ${a.guidance}` : b.audience;
+  return b.audienceNote?.trim() ? `${base} More about the readers: ${b.audienceNote.trim()}` : base;
+};
 
 const bookBlock = (b: BookInfo) =>
-  `Title: ${b.title}\nGenre: ${b.genre}\nTarget audience: ${b.audience}\nCore idea: ${b.idea}`;
+  `Title: ${b.title}\nGenre: ${b.genre}\nAudience and reading level: ${audienceText(b)}\nSynopsis / core idea: ${b.idea}`;
 
 export const GHOSTWRITER_SYSTEM =
-  "You are an award-winning professional ghostwriter. You write vivid, original, publish-ready prose that fits the genre and audience. Never mention that you are an AI.";
+  "You are an award-winning professional ghostwriter. You write vivid, original, publish-ready prose that fits the genre and audience, and you keep the reading level steady from the first chapter to the last. Never mention that you are an AI.";
 
 export function outlinePrompt(b: BookInfo, chapterCount: number) {
   return `Create a book outline with exactly ${chapterCount} chapters for this book.
 
 ${bookBlock(b)}
+
+The story (or argument) must build across the chapters: each chapter moves things forward and raises the stakes, the climax comes near the end, and only the last chapter resolves everything.
+Every chapter must suit the audience and reading level above.
 
 Return ONLY a JSON object in this exact shape:
 {"chapters":[{"title":"Chapter title (no 'Chapter 1:' prefix)","summary":"3-5 sentences describing what happens / what is covered in this chapter"}]}`;
@@ -21,12 +32,22 @@ export function chapterPrompt(opts: {
   book: BookInfo;
   outline: { number: number; title: string; summary: string }[];
   chapter: { number: number; title: string; summary: string };
+  /** ~100-word summary of what was actually written in the previous chapter */
+  previousRecap?: string;
+  /** the last ~300 words of the previous chapter */
   previousEnding?: string;
+  /** last lines of earlier chapters — must not be reused */
+  earlierEndings: string[];
   targetWords: number;
   instructions?: string;
 }) {
   const outline = opts.outline.map((c) => `${c.number}. ${c.title} — ${c.summary}`).join("\n");
-  return `Write Chapter ${opts.chapter.number}: "${opts.chapter.title}" of this book.
+  const total = Math.max(...opts.outline.map((c) => c.number), opts.chapter.number);
+  const isFinal = opts.chapter.number === total;
+  const min = Math.round(opts.targetWords * 0.85);
+  const max = Math.round(opts.targetWords * 1.15);
+
+  return `Write Chapter ${opts.chapter.number} of ${total}: "${opts.chapter.title}".
 
 ${bookBlock(opts.book)}
 
@@ -34,11 +55,63 @@ Full outline:
 ${outline}
 
 This chapter should cover: ${opts.chapter.summary}
-${opts.previousEnding ? `\nThe previous chapter ended like this (continue smoothly, don't repeat it):\n"""${opts.previousEnding}"""\n` : ""}${opts.instructions ? `\nExtra instructions from the author: ${opts.instructions}\n` : ""}
+${opts.previousRecap ? `\nWhat happened in the previous chapter (as written):\n${opts.previousRecap}\n` : ""}${
+    opts.previousEnding ? `\nThe previous chapter ended with these words — continue smoothly from here, do not repeat them:\n"""${opts.previousEnding}"""\n` : ""
+  }${
+    opts.earlierEndings.length
+      ? `\nEndings of earlier chapters — do NOT reuse their wording, images or closing ideas:\n${opts.earlierEndings.map((e) => `- "${e}"`).join("\n")}\n`
+      : ""
+  }${opts.instructions ? `\nExtra instructions from the author: ${opts.instructions}\n` : ""}
 Rules:
-- Length: ${Math.round(opts.targetWords * 0.85)}–${Math.round(opts.targetWords * 1.15)} words. Never go over ${Math.round(opts.targetWords * 1.2)} words.
-- Plain text only. Separate paragraphs with a blank line. No markdown headings, no "Chapter X" title line, no notes before or after.
-- Stay consistent with the outline, characters, tone and audience.`;
+- Length: about ${opts.targetWords.toLocaleString("en-US")} words (between ${min.toLocaleString("en-US")} and ${max.toLocaleString("en-US")}). Finish the chapter properly — the last sentence must be complete.
+- ${
+    isFinal
+      ? "This is the FINAL chapter: bring the story to its climax and resolve it with a satisfying ending."
+      : `This is chapter ${opts.chapter.number} of ${total}, NOT the end of the book. Do not resolve the main story and do not write a closing, "everything is fine now" or reflective farewell ending. End with forward momentum: an open question, a new problem, a decision still to be made or a hook that makes the reader turn the page.`
+  }
+- Fresh language: do not reuse phrases, images or sentence patterns from earlier chapters, especially in the last paragraph.
+- Do NOT start with the chapter title or "Chapter ${opts.chapter.number}" — start directly with the story text.
+- Keep the audience and reading level exactly as described above, the same as in every other chapter.
+- Plain text only. Separate paragraphs with a blank line. No markdown, no headings, no notes before or after.
+- Stay consistent with the outline, characters, names and tone.`;
+}
+
+/** Ask the AI to carry on a chapter that was cut off by the token limit. */
+export function continuationPrompt(opts: {
+  book: BookInfo;
+  chapter: { number: number; title: string; summary: string };
+  isFinal: boolean;
+  textSoFar: string;
+  wordsSoFar: number;
+  targetWords: number;
+}) {
+  const left = opts.targetWords - opts.wordsSoFar;
+  return `You are in the middle of writing Chapter ${opts.chapter.number}: "${opts.chapter.title}" of this book.
+
+${bookBlock(opts.book)}
+
+This chapter should cover: ${opts.chapter.summary}
+
+Here is the END of what has been written so far (${opts.wordsSoFar.toLocaleString("en-US")} words in total):
+"""${opts.textSoFar.slice(-3000)}"""
+
+Continue the chapter from exactly where this text stops. Do not repeat any of it, do not summarise it, do not restart the chapter.
+${
+  left > 300
+    ? `Write about ${left.toLocaleString("en-US")} more words, then finish the chapter.`
+    : "The chapter is almost long enough: wrap it up within a few paragraphs."
+}
+${opts.isFinal ? "This is the final chapter, so it should end the story." : "End the chapter with forward momentum or a hook — not with the end of the story."}
+The last sentence must be complete. Plain text only, paragraphs separated by a blank line. Output only the continuation.`;
+}
+
+/** ~100-word summary of a written chapter, used as context for the next chapter. */
+export function recapPrompt(chapter: { number: number; title: string; content: string }) {
+  return `Summarise Chapter ${chapter.number} ("${chapter.title}") below in about 100 words for the writer of the next chapter: the key events, what changed for the characters, and exactly where and how the chapter ends (open questions, who is where). Plain text, no heading.
+
+"""
+${chapter.content.slice(0, 40000)}
+"""`;
 }
 
 export const EDIT_MODES = {
@@ -68,24 +141,41 @@ export const EDIT_MODES = {
 export type EditMode = keyof typeof EDIT_MODES;
 
 export function marketingPrompt(b: BookInfo, outline: string) {
+  const author = b.authorName?.trim();
   return `You are a bestselling book marketer who knows Amazon KDP inside out. Create a complete marketing kit for this book.
 
 ${bookBlock(b)}
+Author name: ${author || "(not set yet)"}
 
 Chapters:
 ${outline || "(no outline yet — use the idea)"}
 
+Hard rules for EVERY text:
+- Write the title exactly as "${b.title}" — same spelling and capitalization, never change it.
+- ${author ? `The author is ${author}. Use this real name; never write placeholders like [Author Name].` : "Never invent an author name; sign emails without a name."}
+- Wherever the reader should click to buy or read the book, write exactly {{BOOK_LINK}}. Never invent a URL.
+- Everything must fit the audience and age group above (tone, words, categories, hashtags).
+- NO SPOILERS: never reveal the ending, the final twist, the final choice or how the main conflict is resolved.
+- Plain text only (no markdown, no *asterisks*, no # headings), except amazonDescription which uses simple HTML.
+
 Return ONLY a JSON object in this exact shape:
 {
-  "blurb": "back-cover blurb, 120-180 words, with a strong hook",
-  "amazonDescription": "Amazon product description, 200-300 words. Use simple HTML allowed by KDP: <b>, <i>, <br>, <ul><li>",
-  "keywords": ["exactly 7 KDP keyword phrases, each 2-5 words, what readers actually type"],
-  "categories": ["exactly 3 Amazon Kindle store category paths that fit best, e.g. Kindle eBooks > Literature & Fiction > Women's Fiction"],
-  "socialPosts": [{"platform":"Instagram|Facebook|X|TikTok|LinkedIn","text":"post with emojis + hashtags"}],
+  "blurb": "back-cover blurb, 120-180 words: hook, main character and stakes, the central question — no spoilers. End with a hook question or hook line.",
+  "amazonDescription": "Amazon product description, 200-300 words, no spoilers. Simple HTML allowed by KDP only: <b>, <i>, <br>, <ul><li>",
+  "keywords": ["exactly 7 KDP keyword phrases, each 2-5 words, what this audience's readers (or their parents) actually type"],
+  "categories": ["exactly 3 Amazon Kindle store category paths that match BOTH the genre and the age group (children's books only in Children's eBooks or Teen & Young Adult paths; adult books never in children's paths)"],
+  "subtitles": ["3 subtitle ideas that fit the age group and genre — never 'A Novel' for children's or middle-grade books"],
+  "socialPosts": [{"platform":"Instagram|Facebook|X|TikTok|LinkedIn","text":"the post"}],
   "adCopy": {"headline":"short ad headline","primaryText":"ad body, 2-4 sentences","callToAction":"button text"},
-  "emailSequence": [{"subject":"...","body":"email body, 120-200 words"}]
+  "emailSequence": [{"subject":"...","body":"email body, 120-200 words, plain text, includes {{BOOK_LINK}}${author ? `, signed by ${author}` : ""}"}]
 }
-socialPosts must have exactly 5 items. emailSequence must have exactly 3 emails: 1) announcement / pre-launch, 2) launch day, 3) last-chance / reviews request.`;
+socialPosts: exactly 5 posts, one per platform, each 2-4 sentences and each including {{BOOK_LINK}}:
+- Instagram: a scroll-stopping hook line, a short story tease (no spoilers), then 5-8 relevant hashtags.
+- Facebook: warm and personal, invites readers to comment or share.
+- X: one punchy post, at most 240 characters including {{BOOK_LINK}}, 1-2 hashtags.
+- TikTok: caption for a short video — hook first, then the tease, 3-5 hashtags.
+- LinkedIn: professional tone — the idea or theme behind the book and why it matters, no hashtag spam.
+emailSequence: exactly 3 emails: 1) announcement / pre-launch, 2) launch day, 3) last-chance / reviews request.`;
 }
 
 export type MarketingKitData = {
@@ -93,6 +183,7 @@ export type MarketingKitData = {
   amazonDescription: string;
   keywords: string[];
   categories?: string[]; // added later — older kits may not have it
+  subtitles?: string[]; // added later — subtitle ideas that fit the audience + genre
   socialPosts: { platform: string; text: string }[];
   adCopy: { headline: string; primaryText: string; callToAction: string };
   emailSequence: { subject: string; body: string }[];
@@ -119,9 +210,10 @@ export const MARKETING_SCHEMA = {
     amazonDescription: str,
     keywords: { type: "array", items: str },
     categories: { type: "array", items: str },
+    subtitles: { type: "array", items: str },
     socialPosts: { type: "array", items: { type: "object", properties: { platform: str, text: str }, required: ["platform", "text"] } },
     adCopy: { type: "object", properties: { headline: str, primaryText: str, callToAction: str }, required: ["headline", "primaryText", "callToAction"] },
     emailSequence: { type: "array", items: { type: "object", properties: { subject: str, body: str }, required: ["subject", "body"] } },
   },
-  required: ["blurb", "amazonDescription", "keywords", "categories", "socialPosts", "adCopy", "emailSequence"],
+  required: ["blurb", "amazonDescription", "keywords", "categories", "subtitles", "socialPosts", "adCopy", "emailSequence"],
 };

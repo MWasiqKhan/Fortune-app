@@ -69,7 +69,11 @@ export async function spendCredits(tx: Tx, userId: string, amount: number, descr
   return move(tx, { userId, type: "SPEND", planDelta: -fromPlan, topupDelta: -(amount - fromPlan), description, jobId });
 }
 
-/** Give back exactly what a job spent, into the same buckets. Safe to call twice. */
+/**
+ * Give back exactly what a job spent, into the same buckets. Safe to call twice.
+ * `reason` must be short and customer-safe (see refundReason in user-errors.ts) — it is shown
+ * in the credit history as "Refund: <what was bought> (<reason>)".
+ */
 export async function refundJob(jobId: string, reason: string) {
   return db.$transaction(async (tx) => {
     const owner = await tx.job.findUnique({ where: { id: jobId }, select: { userId: true } });
@@ -85,7 +89,7 @@ export async function refundJob(jobId: string, reason: string) {
       type: "REFUND",
       planDelta: -spend.planAmount,
       topupDelta: -spend.topupAmount,
-      description: `Refund: ${reason}`.slice(0, 250),
+      description: `Refund: ${spend.description} (${reason})`.slice(0, 250),
       jobId,
     });
   });
