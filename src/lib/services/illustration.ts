@@ -2,7 +2,8 @@ import "server-only";
 import { db } from "../db";
 import { CREDIT_COSTS, illustrationStyle, TRIM_SIZES } from "../config";
 import { generateImage, generateJSON, generateText } from "../ai";
-import { ImageGenerationError, toPrintResolution } from "../ai/image";
+import { toPrintResolution } from "../ai/image";
+import { imageFailure } from "./image-errors";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
 import { addBookFile } from "../book-files";
@@ -30,14 +31,6 @@ export async function ownedCharacter(userId: string, id: string) {
   const ch = await db.illustrationCharacter.findFirst({ where: { id, book: { userId } }, include: { book: true } });
   if (!ch) throw new AppError("Character not found.", 404, "NOT_FOUND");
   return ch;
-}
-
-/** Friendly error when every image provider failed (raw errors stay in the Job record). */
-function imageFailure(err: unknown): unknown {
-  if (!(err instanceof ImageGenerationError)) return err;
-  const out = new AppError("Image service is temporarily unavailable. Your credits were refunded — please try again in a few minutes.", 503, "IMAGE_UNAVAILABLE");
-  out.cause = err;
-  return out;
 }
 
 /* ------------------------------ Characters ------------------------------ */

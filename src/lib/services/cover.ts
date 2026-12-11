@@ -2,7 +2,7 @@ import "server-only";
 import { db } from "../db";
 import { audienceLabel, CREDIT_COSTS } from "../config";
 import { generateImage, generateText } from "../ai";
-import { ImageGenerationError } from "../ai/image";
+import { imageFailure as imageError } from "./image-errors";
 import { buildCoverPrompt, ensureNoText, styleById } from "../image-prompts";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
@@ -57,21 +57,7 @@ export async function previewCoverPrompt(userId: string, bookId: string, opts: C
   return coverPromptFor(book, opts);
 }
 
-/**
- * The error to show when every image provider failed. The free provider's "daily limit"
- * message is ONLY used when nothing but the free provider was tried.
- */
-function imageFailure(err: unknown): unknown {
-  if (!(err instanceof ImageGenerationError)) return err;
-  const out =
-    err.allFree && (err.primary?.code === "RATE_LIMIT" || err.primary?.code === "QUOTA")
-      ? new AppError("Today's free cover-design limit has been reached. Please try again tomorrow — or upload your own picture (free). Your credits were refunded.", 429, "IMAGE_LIMIT")
-      : err.primary?.code === "BAD_OUTPUT"
-        ? new AppError("The image service gave an unusable picture. Your credits were refunded — please try again.", 502, "IMAGE_FAILED")
-        : new AppError("Image service is temporarily unavailable. Your credits were refunded — please try again in a few minutes.", 503, "IMAGE_UNAVAILABLE");
-  out.cause = err; // the raw provider errors stay in the Job record (admin only)
-  return out;
-}
+const imageFailure = (err: unknown) => imageError(err, "cover");
 
 /**
  * AI cover.
