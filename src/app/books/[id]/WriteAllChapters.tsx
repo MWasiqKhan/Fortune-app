@@ -14,7 +14,16 @@ type Status = "waiting" | "writing" | "done" | "failed" | "skipped";
  * (charged and, on failure, refunded on its own). "Stop" finishes the chapter being written
  * — it is already paid for and is saved — and then stops.
  */
-export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[]; costPerChapter: number }) {
+export function WriteAllChapters({
+  chapters,
+  costPerChapter,
+  unit = { one: "chapter", many: "chapters" },
+}: {
+  chapters: Ch[];
+  costPerChapter: number;
+  /** "page"/"pages" for picture books */
+  unit?: { one: string; many: string };
+}) {
   const router = useRouter();
   const [confirmDialog, ask] = useConfirm();
   const [status, setStatus] = useState<Record<string, Status>>({});
@@ -45,7 +54,7 @@ export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[];
   }
 
   async function run() {
-    if (!(await ask({ title: `Write ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}?`, message: `This costs ${total} credits (${costPerChapter} each, charged chapter by chapter). Keep this page open — each chapter takes about 1–2 minutes. You can stop at any time.`, confirmLabel: `Write all · ${total} cr` }))) return;
+    if (!(await ask({ title: `Write ${chapters.length} ${chapters.length === 1 ? unit.one : unit.many}?`, message: `This costs ${total} credits (${costPerChapter} each, charged ${unit.one} by ${unit.one}). Keep this page open — each ${unit.one} takes about 1–2 minutes. You can stop at any time.`, confirmLabel: `Write all · ${total} cr` }))) return;
     stopRef.current = false;
     setStopping(false);
     setRunning(true);
@@ -82,10 +91,10 @@ export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[];
       {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
-          {running || chapters.length === 0 ? <b>Writing all chapters</b> : <><b>{chapters.length}</b> chapter{chapters.length === 1 ? "" : "s"} not written yet · {total} credits in total</>}
+          {running || chapters.length === 0 ? <b>Writing all {unit.many}</b> : <><b>{chapters.length}</b> {chapters.length === 1 ? unit.one : unit.many} not written yet · {total} credits in total</>}
         </p>
         {chapters.length === 0 && !running ? (
-          <span className="text-sm text-green-800">All chapters written ✓</span>
+          <span className="text-sm text-green-800">All {unit.many} written ✓</span>
         ) : running ? (
           <button
             className="btn-danger py-1.5"
@@ -95,11 +104,11 @@ export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[];
               setStopping(true);
             }}
           >
-            {stopping ? "Stopping after this chapter…" : "■ Stop"}
+            {stopping ? `Stopping after this ${unit.one}…` : "■ Stop"}
           </button>
         ) : (
           <button className="btn-gold py-1.5" onClick={run}>
-            ✨ Write all chapters · {total} cr
+            ✨ Write all {unit.many} · {total} cr
           </button>
         )}
       </div>
@@ -118,7 +127,7 @@ export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[];
           ))}
         </ul>
       )}
-      {running && <p className="mt-2 text-xs text-ink-soft">Keep this page open. Each chapter is charged on its own; a failed chapter is refunded.</p>}
+      {running && <p className="mt-2 text-xs text-ink-soft">Keep this page open. Each {unit.one} is charged on its own; a failed {unit.one} is refunded.</p>}
     </div>
   );
 }

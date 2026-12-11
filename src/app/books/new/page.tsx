@@ -1,5 +1,5 @@
 import { pageUser } from "@/lib/auth";
-import { AUDIENCES, CHAPTER_LENGTHS, DEFAULT_CHAPTER_LENGTH } from "@/lib/config";
+import { AUDIENCES, DEFAULT_CHAPTER_LENGTH, lengthOptions } from "@/lib/config";
 import { NewBookForm } from "./NewBookForm";
 import type { Metadata } from "next";
 
@@ -13,7 +13,7 @@ export default async function NewBookPage() {
       <p className="mt-1 muted">Tell us about your book. Creating it is free — the outline is the first AI step.</p>
       <NewBookForm
         audiences={AUDIENCES.map((a) => ({ id: a.id, label: a.label }))}
-        lengths={Object.entries(CHAPTER_LENGTHS).map(([id, l]) => ({ id, label: l.label }))}
+        lengths={lengthOptions()}
         defaultLength={DEFAULT_CHAPTER_LENGTH}
       />
     </div>

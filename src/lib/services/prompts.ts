@@ -1,5 +1,5 @@
 /** All AI prompts in one place, so they are easy to improve. */
-import { getAudience } from "../config";
+import { getAudience, isPictureBook, PICTURE_BOOK } from "../config";
 import { readStoryBible, STORY_BIBLE_JSON_SCHEMA, storyBiblePrompt, type StoryBible } from "../story-bible";
 
 export type BookInfo = {
@@ -10,6 +10,7 @@ export type BookInfo = {
   idea: string;
   authorName?: string;
   storyBible?: unknown; // saved JSON — read with readStoryBible
+  chapterLength?: string | null; // "picture" = picture book (pages instead of chapters)
 };
 
 /** Audience + reading-level rules. Older books have free-text audiences — use them as they are. */
@@ -33,11 +34,19 @@ Characters the idea describes WITHOUT a name stay unnamed (e.g. "the star", "the
 export const GHOSTWRITER_SYSTEM =
   "You are an award-winning professional ghostwriter. You write vivid, original, publish-ready prose that fits the genre and audience, and you keep the reading level steady from the first chapter to the last. Never mention that you are an AI.";
 
+/** Extra rules for picture books: the "chapters" are the pages (spreads) of the book. */
+const pictureBookOutline = (pages: number) => `
+This is a PICTURE BOOK with exactly ${pages} pages (spreads). Each entry in "chapters" is ONE page: one clear moment an illustrator can draw as one full-page picture.
+- summary: 1–2 sentences — what happens on this page and what the picture shows
+- title: a short label for the page (2–5 words; it is not printed in the book)
+- The whole story is told in about 500–1,000 words: a simple beginning, middle and end, with a page-turn on every page.
+`;
+
 export function outlinePrompt(b: BookInfo, chapterCount: number) {
-  return `Create a book outline with exactly ${chapterCount} chapters for this book.
+  return `Create a book outline with exactly ${chapterCount} ${isPictureBook(b) ? "pages" : "chapters"} for this book.
 
 ${bookBlock(b)}
-
+${isPictureBook(b) ? pictureBookOutline(chapterCount) : ""}
 The story (or argument) must build across the chapters: each chapter moves things forward and raises the stakes, the climax comes near the end, and only the last chapter resolves everything.
 Every chapter must suit the audience and reading level above.
 
@@ -144,6 +153,7 @@ export function chapterPrompt(opts: {
   targetWords: number;
   instructions?: string;
 }) {
+  if (isPictureBook(opts.book)) return picturePagePrompt(opts);
   const outline = opts.outline.map((c) => `${c.number}. ${c.title} — ${c.summary}`).join("\n");
   const total = Math.max(...opts.outline.map((c) => c.number), opts.chapter.number);
   const isFinal = opts.chapter.number === total;
@@ -180,6 +190,27 @@ Rules:
 - Keep the audience and reading level exactly as described above, the same as in every other chapter.
 - Plain text only. Separate paragraphs with a blank line. No markdown, no headings, no notes before or after.
 - Stay consistent with the outline, characters, names and tone.`;
+}
+
+/** The text of ONE page (spread) of a picture book: 50–150 words, read aloud, one picture. */
+function picturePagePrompt(opts: Parameters<typeof chapterPrompt>[0]) {
+  const pages = opts.outline.map((c) => `${c.number}. ${c.summary}`).join("\n");
+  const total = Math.max(...opts.outline.map((c) => c.number), opts.chapter.number);
+  return `Write the text for page ${opts.chapter.number} of ${total} of a PICTURE BOOK.
+
+${bookBlock(opts.book)}
+
+All pages:
+${pages}
+
+This page shows: ${opts.chapter.summary}
+${opts.previousEnding ? `\nThe previous page ended: """${opts.previousEnding.slice(-400)}"""\n` : ""}${opts.instructions ? `\nExtra instructions from the author: ${opts.instructions}\n` : ""}
+Rules:
+- Between ${PICTURE_BOOK.minWords} and ${PICTURE_BOOK.maxWords} words — this is ONE page of a picture book, read aloud by a parent.
+- Only the moment of this page (it gets one full-page picture). Nothing from other pages.
+- Simple, concrete words, short sentences, a gentle rhythm; a little repetition is welcome.
+- ${opts.chapter.number === total ? "This is the LAST page: end the story warmly." : "Not the end: finish with a reason to turn the page."}
+- Plain text only, no title, no "Page ${opts.chapter.number}", no notes. The last sentence must be complete.`;
 }
 
 /** Ask the AI to carry on a chapter that was cut off by the token limit. */

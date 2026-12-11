@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
-import { AUDIENCES, audienceLabel, CHAPTER_LENGTHS, CREDIT_COSTS, DEFAULT_CHAPTER_COUNT } from "@/lib/config";
+import { AUDIENCES, audienceLabel, CREDIT_COSTS, DEFAULT_CHAPTER_COUNT, isPictureBook, lengthOptions, PICTURE_BOOK, unitWords } from "@/lib/config";
 import { readSettings } from "@/lib/book-settings";
 import { titleCase } from "@/lib/marketing-text";
 import { isCompleteChapter } from "@/lib/chapter-check";
@@ -34,24 +34,26 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
   const hasFiles = book.files.some((f) => f.kind === "epub");
   const base = `/books/${book.id}`;
   const settings = readSettings(book.settings);
+  const u = unitWords(book); // "pages" for picture books
+  const picture = isPictureBook(book);
   const suggestedTitle = titleCase(book.title);
 
   const steps: JourneyStep[] = [
     {
       title: "Outline",
-      hint: book.chapters.length ? `${book.chapters.length} chapters planned` : "Plan your chapters with AI",
+      hint: book.chapters.length ? `${book.chapters.length} ${u.many} planned` : `Plan your ${u.many} with AI`,
       href: `${base}#chapters`,
       done: book.chapters.length > 0,
     },
     {
-      title: "Write chapters",
+      title: `Write ${u.many}`,
       hint: book.chapters.length ? `${written.length} of ${book.chapters.length} written` : "After the outline",
       href: `${base}#chapters`,
       done: book.chapters.length > 0 && written.length === book.chapters.length,
     },
     {
       title: "Edit & polish",
-      hint: "Proofread / line edit chapters",
+      hint: `Proofread / line edit ${u.many}`,
       href: written[0] ? `/editing?chapter=${written[0].id}` : "/editing",
       done: false,
       optional: true,
@@ -79,7 +81,7 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
     },
     {
       title: "Audiobook",
-      hint: written.length ? `${narrated} of ${written.length} chapters narrated` : "AI narrator, MP3 per chapter",
+      hint: written.length ? `${narrated} of ${written.length} ${u.many} narrated` : "AI narrator, MP3 per chapter",
       href: `${base}/audiobook`,
       done: written.length > 0 && narrated >= written.length,
       optional: true,
@@ -109,7 +111,7 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
           <section className="card">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif text-xl font-bold">Chapters</h2>
+                <h2 className="font-serif text-xl font-bold">{u.Many}</h2>
                 <p className="muted">
                   {book.chapters.length
                     ? `${written.length} of ${book.chapters.length} written · ${fmtNum(totalWords)} words`
@@ -120,13 +122,16 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
                 bookId={book.id}
                 hasChapters={book.chapters.length > 0}
                 cost={CREDIT_COSTS["ghostwriting.outline"]}
-                defaultCount={book.chapters.length || DEFAULT_CHAPTER_COUNT}
+                defaultCount={picture ? Math.min(Math.max(book.chapters.length || PICTURE_BOOK.defaultPages, PICTURE_BOOK.minPages), PICTURE_BOOK.maxPages) : book.chapters.length || DEFAULT_CHAPTER_COUNT}
+                unit={u}
+                {...(picture ? { min: PICTURE_BOOK.minPages, max: PICTURE_BOOK.maxPages } : {})}
               />
             </div>
 
             <WriteAllChapters
               chapters={book.chapters.filter((c) => !c.content.trim()).map((c) => ({ id: c.id, number: c.number, title: c.title }))}
               costPerChapter={CREDIT_COSTS["ghostwriting.chapter"]}
+              unit={u}
             />
 
             {book.chapters.length > 0 && (
@@ -175,7 +180,7 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
             <p className="mt-2 text-sm whitespace-pre-wrap text-ink-soft">{book.idea}</p>
           </section>
           <section className="card">
-            <h3 className="font-semibold">🎯 Readers & chapter length</h3>
+            <h3 className="font-semibold">🎯 Readers & length</h3>
             <p className="mt-1 muted">Used by the AI for the outline, every chapter, the cover and the marketing kit.</p>
             <BookBasicsForm
               bookId={book.id}
@@ -183,7 +188,7 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
               audienceNote={book.audienceNote}
               chapterLength={book.chapterLength}
               audiences={AUDIENCES.map((a) => ({ id: a.id, label: a.label }))}
-              lengths={Object.entries(CHAPTER_LENGTHS).map(([id, l]) => ({ id, label: l.label }))}
+              lengths={lengthOptions()}
             />
           </section>
           <section className="card">

@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { audiobookCost, CREDIT_COSTS, NARRATOR_VOICES } from "../config";
+import { audiobookCost, CREDIT_COSTS, isPictureBook, NARRATOR_VOICES } from "../config";
 import { synthesizeSpeech } from "../ai";
 import { runJob } from "../jobs";
 import { AppError } from "../errors";
@@ -27,10 +27,12 @@ export async function audiobookNarrator(book: { id: string; audiobookVoice: stri
 }
 
 /** Exactly what the narrator reads for a chapter (the price is based on its length). */
-export const narrationText = (ch: { number: number; title: string; content: string }) => `Chapter ${ch.number}. ${ch.title}.\n\n${ch.content.trim()}`;
+// Picture books: just the page text (page labels are not part of the book)
+export const narrationText = (ch: { number: number; title: string; content: string }, picture = false) =>
+  picture ? ch.content.trim() : `Chapter ${ch.number}. ${ch.title}.\n\n${ch.content.trim()}`;
 
 /** Credits to narrate this chapter. */
-export const narrationCost = (ch: { number: number; title: string; content: string }) => audiobookCost(narrationText(ch).length);
+export const narrationCost = (ch: { number: number; title: string; content: string }, picture = false) => audiobookCost(narrationText(ch, picture).length);
 
 /**
  * Narrate one chapter to MP3 (replaces any older narration of that chapter).
@@ -51,7 +53,7 @@ export async function narrateChapter(userId: string, chapterId: string, voiceId?
       "VOICE_MISMATCH",
     );
   }
-  const text = narrationText(chapter);
+  const text = narrationText(chapter, isPictureBook(book));
 
   return runJob(
     {

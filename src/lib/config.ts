@@ -48,6 +48,7 @@ export const EDITING_MAX_WORDS = 8000;
 
 /** How long each AI-written chapter should be. The AI is allowed about ±15%. */
 export const CHAPTER_LENGTHS = {
+  picture: { label: "Picture book (12–16 pages, ~50–150 words per page)", words: 100 },
   tiny: { label: "Very short (~700 words — early readers)", words: 700 },
   short: { label: "Short (~1,500 words per chapter)", words: 1500 },
   medium: { label: "Medium (~2,500 words per chapter)", words: 2500 },
@@ -57,6 +58,18 @@ export type ChapterLength = keyof typeof CHAPTER_LENGTHS;
 export const DEFAULT_CHAPTER_LENGTH: ChapterLength = "medium";
 export const chapterLength = (id: string | null | undefined) =>
   CHAPTER_LENGTHS[(id ?? "") as ChapterLength] ?? CHAPTER_LENGTHS[DEFAULT_CHAPTER_LENGTH];
+
+/**
+ * Picture books (Children 5–8): 12–16 pages (spreads) of ~50–150 words, about 500–1,000 words in
+ * total, one full-page illustration per spread. The app says "pages" instead of "chapters" for them.
+ */
+export const PICTURE_BOOK = { minPages: 12, maxPages: 16, defaultPages: 14, minWords: 50, maxWords: 150, audiences: ["children"] as string[] };
+export const isPictureBook = (b: { chapterLength?: string | null }) => b.chapterLength === "picture";
+/** Lengths that suit this audience (the picture book only for young children). */
+export const lengthAllowed = (length: string, audience: string) => length !== "picture" || PICTURE_BOOK.audiences.includes(audience);
+/** "chapter" or "page" — the word for one part of this book. */
+export const unitWords = (b: { chapterLength?: string | null }) =>
+  isPictureBook(b) ? { one: "page", many: "pages", One: "Page", Many: "Pages" } : { one: "chapter", many: "chapters", One: "Chapter", Many: "Chapters" };
 
 /** Who the book is for. `guidance` is sent to the AI with every prompt about the book. */
 export const AUDIENCES = [
@@ -293,3 +306,7 @@ export const ILLUSTRATION_PLACEMENTS = {
   none: "Not in the book (just keep it)",
 } as const;
 export type IllustrationPlacement = keyof typeof ILLUSTRATION_PLACEMENTS;
+
+/** Length choices for the book forms; `only` = the audiences a length is offered for. */
+export const lengthOptions = () =>
+  Object.entries(CHAPTER_LENGTHS).map(([id, l]) => ({ id, label: l.label, ...(id === "picture" ? { only: PICTURE_BOOK.audiences } : {}) }));

@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { CREDIT_COSTS, illustrationStyle, TRIM_SIZES } from "../config";
+import { CREDIT_COSTS, illustrationStyle, isPictureBook, TRIM_SIZES } from "../config";
 import { generateImage, generateJSON, generateText } from "../ai";
 import { toPrintResolution } from "../ai/image";
 import { imageFailure } from "./image-errors";
@@ -177,7 +177,7 @@ async function sceneForChapter<C extends { id: string; number: number; title: st
   let problems: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const { data, provider } = await generateJSON<{ title?: string; description?: string; characters?: string[] }>({
-      prompt: `You are an art director for an illustrated book. Choose ONE moment from Chapter ${ch.number} ("${ch.title}") below that makes a strong picture.
+      prompt: `You are an art director for an illustrated book. Choose ONE moment from ${isPictureBook(book) ? "page" : "Chapter"} ${ch.number} ("${ch.title}") below that makes a strong picture.
 Book: ${book.title} (${book.genre}). Readers: ${audienceText(book)}.
 Characters in THIS chapter: ${present.join(", ") || "(only the ones named in the text)"}
 ${absent.length ? `NOT in this chapter (never show them): ${absent.join(", ")}\n` : ""}
@@ -253,6 +253,8 @@ export async function suggestScenes(userId: string, bookId: string) {
               title: String(sc.title ?? "").slice(0, 200) || ch.title,
               description: String(sc.description).slice(0, 1500),
               characterIds: cast.filter((c) => names.some((n) => n.includes(c.name.toLowerCase().split(" ")[0]))).map((c) => c.id),
+              // Picture books: one full-page picture per spread
+              ...(isPictureBook(book) ? { placement: "full_page_before" } : {}),
             },
           }),
         );

@@ -34,7 +34,9 @@ nav li { margin: 0.4em 0; }
 .illus { text-align: center; margin: 1em 0 1.5em; }
 .illus img { max-width: 100%; max-height: 40vh; }
 .illus-full { text-align: center; page-break-after: always; margin: 0; }
-.illus-full img { max-width: 100%; max-height: 95vh; }`;
+.illus-full img { max-width: 100%; max-height: 95vh; }
+.picture-text { text-align: center; font-size: 1.4em; line-height: 1.6; margin: 3em 1em; }
+.picture-text p { text-indent: 0; margin: 0 0 0.8em; }`;
 
 function proseHtml(text: string) {
   let first = true;
@@ -121,13 +123,16 @@ export async function buildEpub(book: BookContent): Promise<Uint8Array> {
     add(
       `ch${ch.number}`,
       `chapter-${ch.number}.xhtml`,
-      page(
-        ch.title,
-        `${before}<p class="chapter-no">CHAPTER ${ch.number}</p>\n<h1 style="page-break-before: avoid; margin-top: 0.3em">${esc(ch.title)}</h1>\n${under}\n${proseHtml(ch.content)}`,
-      ),
+      // Picture book page: the picture, then the page text (no "CHAPTER" heading)
+      book.picture
+        ? page(`Page ${ch.number}`, `${before}${under}\n<div class="picture-text">${proseHtml(ch.content)}</div>`)
+        : page(
+            ch.title,
+            `${before}<p class="chapter-no">CHAPTER ${ch.number}</p>\n<h1 style="page-break-before: avoid; margin-top: 0.3em">${esc(ch.title)}</h1>\n${under}\n${proseHtml(ch.content)}`,
+          ),
       "application/xhtml+xml",
       true,
-      `${ch.number}. ${ch.title}`,
+      book.picture ? `Page ${ch.number}` : `${ch.number}. ${ch.title}`,
     );
   });
   if (s.acknowledgements.trim()) add("ack", "acknowledgements.xhtml", page("Acknowledgements", `<h2>Acknowledgements</h2>\n${proseHtml(s.acknowledgements)}`), "application/xhtml+xml", true, "Acknowledgements");
@@ -136,7 +141,7 @@ export async function buildEpub(book: BookContent): Promise<Uint8Array> {
   const navEntries = items.filter((i) => i.navTitle);
   const navBody = `<nav epub:type="toc" id="toc"><h2>Contents</h2><ol>${navEntries.map((i) => `<li><a href="${i.href}">${esc(i.navTitle!)}</a></li>`).join("")}</ol></nav>`;
   zip.file("OEBPS/nav.xhtml", page("Contents", navBody));
-  items.splice(navIndex, 0, { id: "nav", href: "nav.xhtml", type: "application/xhtml+xml", props: "nav", inSpine: s.includeToc });
+  items.splice(navIndex, 0, { id: "nav", href: "nav.xhtml", type: "application/xhtml+xml", props: "nav", inSpine: s.includeToc && !book.picture });
 
   // EPUB 2 table of contents, for older readers
   zip.file(

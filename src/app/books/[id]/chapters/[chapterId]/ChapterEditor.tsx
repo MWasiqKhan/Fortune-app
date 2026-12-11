@@ -22,7 +22,7 @@ function visibleText(raw: string) {
 
 type Chapter = { id: string; number: number; title: string; summary: string; content: string };
 
-export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: number }) {
+export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Chapter" } }: { chapter: Chapter; cost: number; unit?: { one: string; One: string } }) {
   const router = useRouter();
   const [confirmDialog, ask] = useConfirm();
   const [title, setTitle] = useState(chapter.title);
@@ -55,7 +55,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
   }
 
   async function generate() {
-    if (content.trim() && !(await ask({ title: "Regenerate this chapter?", message: `This costs ${cost} credits. The current text is replaced (it stays in Version history).`, confirmLabel: `Regenerate · ${cost} cr` }))) return;
+    if (content.trim() && !(await ask({ title: `Regenerate this ${unit.one}?`, message: `This costs ${cost} credits. The current text is replaced (it stays in Version history).`, confirmLabel: `Regenerate · ${cost} cr` }))) return;
     if (dirty && (title !== saved.title || summary !== saved.summary)) {
       // Use the latest title/summary for the generation.
       await api(`/api/chapters/${chapter.id}`, { title, summary }, "PATCH");
@@ -93,7 +93,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
       const final = visibleText(text).trim();
       setContent(final);
       setSaved({ title, summary, content: final });
-      setNotice("Chapter written and saved ✓");
+      setNotice(`${unit.One} written and saved ✓`);
     } catch (e) {
       setContent((c) => c || before);
       setError((e as Error).message);
@@ -107,10 +107,10 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
     <div className="space-y-4">
       {confirmDialog}
       <div className="card space-y-3">
-        <p className="text-xs font-semibold tracking-wide text-gold uppercase">Chapter {chapter.number}</p>
+        <p className="text-xs font-semibold tracking-wide text-gold uppercase">{unit.One} {chapter.number}</p>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="input font-serif text-xl font-bold" disabled={streaming} />
         <div>
-          <label className="label">What happens in this chapter (used by the AI)</label>
+          <label className="label">What happens {unit.one === "page" ? "on this page" : "in this chapter"} (used by the AI)</label>
           <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} className="input" disabled={streaming} />
         </div>
         <div>
@@ -125,7 +125,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
           />
         </div>
         <button className={content.trim() ? "btn-outline" : "btn-gold"} onClick={generate} disabled={streaming}>
-          {streaming ? "✍️ Writing… (you can watch it appear)" : `${content.trim() ? "↻ Regenerate" : "✨ Generate chapter"} · ${cost} credits`}
+          {streaming ? "✍️ Writing… (you can watch it appear)" : `${content.trim() ? "↻ Regenerate" : `✨ Generate ${unit.one}`} · ${cost} credits`}
         </button>
       </div>
 
@@ -135,7 +135,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
       <div className="card">
         {/* Save sits ABOVE the text (and again below it) — never floating over the words */}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-          <span className="text-sm font-semibold">Chapter text</span>
+          <span className="text-sm font-semibold">{unit.One} text</span>
           <span className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
             {!streaming && content.trim() && !isCompleteChapter(content) && <span className="text-red-700">⚠ Last sentence is not finished</span>}
             <span>{words.toLocaleString()} words</span>
@@ -155,7 +155,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
           readOnly={streaming}
           rows={22}
           className="input prose-book min-h-[50vh]"
-          placeholder="Click “Generate chapter”, or write your own text here."
+          placeholder={`Click “Generate ${unit.one}”, or write your own text here.`}
         />
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
           {dirty && !streaming && <span className="text-xs text-ink-soft">Unsaved changes</span>}

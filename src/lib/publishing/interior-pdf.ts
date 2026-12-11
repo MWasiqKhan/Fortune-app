@@ -103,7 +103,7 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
   // --- Table of contents (filled in after we know the page numbers) ---------
   const tocPages: number[] = [];
   const tocLine = s.fontSize * 2;
-  if (s.includeToc && book.chapters.length > 1) {
+  if (s.includeToc && book.chapters.length > 1 && !book.picture) {
     const firstPageLines = Math.floor((H - margins.bottom - (margins.top + 70)) / tocLine);
     const otherLines = Math.floor((H - margins.bottom - margins.top) / tocLine);
     const needed = 1 + Math.max(0, Math.ceil((book.chapters.length - firstPageLines) / otherLines));
@@ -139,6 +139,20 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
     if (s.chaptersStartRight) newRightPage();
     else newPage();
     chapterStart.push(pageCount() - 1);
+    if (book.picture) {
+      // Picture book page: the picture is on the facing page; the text sits large and centred
+      for (const p of ch.pictures.filter((x) => x.placement === "after_title")) {
+        const h = picture(p, margins.top, textWidth, H * 0.45);
+        doc.y = margins.top + h + s.fontSize * 2;
+      }
+      if (!ch.pictures.some((x) => x.placement === "after_title")) doc.y = H * 0.3;
+      doc.font("body").fontSize(s.fontSize * 1.4).fillColor("black");
+      for (const para of toParagraphs(ch.content)) {
+        if (para.kind === "break") continue;
+        doc.text(para.text, margins.left, doc.y, { width: textWidth, align: "center", lineGap: lineGap * 1.5, paragraphGap: s.fontSize });
+      }
+      continue;
+    }
     doc.y = H * 0.2;
     doc.font("body").fontSize(10).fillColor("#444444");
     center(`CHAPTER ${ch.number}`, { characterSpacing: 2 });

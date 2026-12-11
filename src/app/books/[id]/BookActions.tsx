@@ -6,7 +6,27 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { api, downloadPost } from "@/lib/client";
 import { useConfirm } from "@/components/ConfirmDialog";
 
-export function OutlineButton({ bookId, hasChapters, cost, defaultCount }: { bookId: string; hasChapters: boolean; cost: number; defaultCount: number }) {
+type Unit = { one: string; many: string; One: string; Many: string };
+const CHAPTER_UNIT: Unit = { one: "chapter", many: "chapters", One: "Chapter", Many: "Chapters" };
+
+export function OutlineButton({
+  bookId,
+  hasChapters,
+  cost,
+  defaultCount,
+  unit = CHAPTER_UNIT,
+  min = 3,
+  max = 30,
+}: {
+  bookId: string;
+  hasChapters: boolean;
+  cost: number;
+  defaultCount: number;
+  /** "pages" for picture books */
+  unit?: Unit;
+  min?: number;
+  max?: number;
+}) {
   const router = useRouter();
   const [confirmDialog, ask] = useConfirm();
   const [count, setCount] = useState(defaultCount);
@@ -14,7 +34,7 @@ export function OutlineButton({ bookId, hasChapters, cost, defaultCount }: { boo
   const [error, setError] = useState("");
 
   async function run() {
-    if (hasChapters && !(await ask({ title: "Generate a new outline?", message: "This replaces ALL current chapters, including the text you already wrote. The Story Bible is rebuilt too.", confirmLabel: `New outline · ${cost} cr`, danger: true }))) return;
+    if (hasChapters && !(await ask({ title: "Generate a new outline?", message: `This replaces ALL current ${unit.many}, including the text you already wrote. The Story Bible is rebuilt too.`, confirmLabel: `New outline · ${cost} cr`, danger: true }))) return;
     setLoading(true);
     setError("");
     try {
@@ -31,8 +51,8 @@ export function OutlineButton({ bookId, hasChapters, cost, defaultCount }: { boo
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
       {confirmDialog}
       <div className="flex items-center gap-2">
-        <label className="text-sm text-ink-soft" htmlFor="count">Chapters</label>
-        <input id="count" type="number" min={3} max={30} value={count} onChange={(e) => setCount(Number(e.target.value))} className="input w-20" />
+        <label className="text-sm text-ink-soft" htmlFor="count">{unit.Many}</label>
+        <input id="count" type="number" min={min} max={max} value={count} onChange={(e) => setCount(Number(e.target.value))} className="input w-20" />
         <button className={hasChapters ? "btn-outline" : "btn-gold"} onClick={run} disabled={loading}>
           {loading ? "Writing outline…" : `${hasChapters ? "New outline" : "Generate outline"} · ${cost} cr`}
         </button>
@@ -76,7 +96,7 @@ export function ExportButtons({ bookId, disabled }: { bookId: string; disabled: 
   );
 }
 
-type Option = { id: string; label: string };
+type Option = { id: string; label: string; only?: string[] };
 
 /** Who the book is for + chapter length. Used in every AI prompt for this book. */
 export function BookBasicsForm(props: {
@@ -92,6 +112,13 @@ export function BookBasicsForm(props: {
   const [audience, setAudience] = useState(legacy ? "" : props.audience);
   const [note, setNote] = useState(props.audienceNote);
   const [length, setLength] = useState(props.chapterLength);
+  // The picture-book length is only offered for young children
+  const allowed = props.lengths.filter((l) => !l.only || l.only.includes(audience));
+  function pickAudience(a: string) {
+    setAudience(a);
+    const only = props.lengths.find((l) => l.id === length)?.only;
+    if (only && !only.includes(a)) setLength("short");
+  }
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const dirty = audience !== (legacy ? "" : props.audience) || note !== props.audienceNote || length !== props.chapterLength;
@@ -114,7 +141,7 @@ export function BookBasicsForm(props: {
     <div className="mt-3 space-y-3">
       <div>
         <label className="label">Who is it for?</label>
-        <select value={audience} onChange={(e) => setAudience(e.target.value)} className="input">
+        <select value={audience} onChange={(e) => pickAudience(e.target.value)} className="input">
           <option value="" disabled>Choose an age group…</option>
           {props.audiences.map((a) => (
             <option key={a.id} value={a.id}>{a.label}</option>
@@ -131,9 +158,9 @@ export function BookBasicsForm(props: {
         <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="input" />
       </div>
       <div>
-        <label className="label">Chapter length</label>
+        <label className="label">Length</label>
         <select value={length} onChange={(e) => setLength(e.target.value)} className="input">
-          {props.lengths.map((l) => (
+          {allowed.map((l) => (
             <option key={l.id} value={l.id}>{l.label}</option>
           ))}
         </select>

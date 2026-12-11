@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
-import { CREDIT_COSTS } from "@/lib/config";
+import { CREDIT_COSTS, isPictureBook, unitWords } from "@/lib/config";
 import { ChapterEditor } from "./ChapterEditor";
 
 export default async function ChapterPage({ params }: PageProps<"/books/[id]/chapters/[chapterId]">) {
@@ -22,11 +22,12 @@ export default async function ChapterPage({ params }: PageProps<"/books/[id]/cha
         <Link href={`/books/${id}`} className="text-ink-soft hover:underline">← {chapter.book.title}</Link>
         <div className="flex gap-2">
           {chapter.content.trim() && <Link href={`/editing?chapter=${chapter.id}`} className="btn-outline py-1.5">🔍 Edit with AI</Link>}
-          {prev && <Link href={`/books/${id}/chapters/${prev.id}`} className="btn-outline py-1.5">← Ch. {prev.number}</Link>}
-          {next && <Link href={`/books/${id}/chapters/${next.id}`} className="btn-outline py-1.5">Ch. {next.number} →</Link>}
+          {prev && <Link href={`/books/${id}/chapters/${prev.id}`} className="btn-outline py-1.5">← {isPictureBook(chapter.book) ? "Page" : "Ch."} {prev.number}</Link>}
+          {next && <Link href={`/books/${id}/chapters/${next.id}`} className="btn-outline py-1.5">{isPictureBook(chapter.book) ? "Page" : "Ch."} {next.number} →</Link>}
         </div>
       </div>
       <ChapterEditor
+        unit={unitWords(chapter.book)}
         key={chapter.id}
         chapter={{ id: chapter.id, number: chapter.number, title: chapter.title, summary: chapter.summary, content: chapter.content }}
         cost={CREDIT_COSTS["ghostwriting.chapter"]}

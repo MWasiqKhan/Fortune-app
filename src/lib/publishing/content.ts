@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { db } from "../db";
 import { readSettings, type BookSettings } from "../book-settings";
+import { isPictureBook } from "../config";
 import { readStoredFile } from "../storage";
 import type { MarketingKitData } from "../services/prompts";
 import { personalize, stripMarkdown } from "../marketing-text";
@@ -16,6 +17,8 @@ export type BookContent = {
   subtitle: string;
   author: string;
   settings: BookSettings;
+  /** Picture book: each "chapter" is one page — no chapter headings or contents list in the files */
+  picture: boolean;
   chapters: { number: number; title: string; content: string; pictures: BookPicture[] }[];
   blurb: string;
   cover?: { data: Uint8Array; mime: string };
@@ -106,6 +109,7 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     subtitle: book.subtitle,
     author: book.authorName,
     settings,
+    picture: isPictureBook(book),
     chapters: book.chapters.map((c) => ({ number: c.number, title: c.title, content: c.content, pictures: pictures.get(c.id) ?? [] })),
     blurb: stripMarkdown(backCoverBlurb(book, settings, kit)),
     cover,

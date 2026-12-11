@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { route, readJson } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { z } from "zod";
-import { bookInput, getOwnedBook } from "@/lib/services/ghostwriting";
+import { bookInput, checkLength, getOwnedBook } from "@/lib/services/ghostwriting";
 import { readSettings, settingsInput } from "@/lib/book-settings";
 import { storyBibleSchema } from "@/lib/story-bible";
 import { ILLUSTRATION_STYLES, type IllustrationStyleId } from "@/lib/config";
@@ -39,6 +39,7 @@ export const PATCH = route(async (req: Request, ctx: RouteContext<"/api/books/[i
   const { id } = await ctx.params;
   const existing = await getOwnedBook(user.id, id);
   const { settings, ...data } = patchInput.parse(await readJson(req));
+  if (data.chapterLength || data.audience) checkLength(data.chapterLength ?? existing.chapterLength, data.audience ?? existing.audience);
   const book = await db.book.update({
     where: { id },
     // settings are merged, so each page can save only the fields it shows

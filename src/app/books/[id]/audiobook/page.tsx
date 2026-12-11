@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { readSettings } from "@/lib/book-settings";
-import { CREDIT_COSTS, NARRATOR_VOICES } from "@/lib/config";
+import { CREDIT_COSTS, isPictureBook, NARRATOR_VOICES } from "@/lib/config";
 import { fileUrl } from "@/lib/book-files";
 import { audiobookNarrator, narrationCost, narrationSpeed, narrationText } from "@/lib/services/audiobook";
 import { AudiobookStudio } from "./AudiobookStudio";
@@ -30,8 +30,8 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
       number: c.number,
       title: c.title,
       minutes: Math.max(1, Math.round(c.content.trim().split(/\s+/).length / 155)), // narration ≈ 155 words/min
-      cost: narrationCost(c),
-      chars: narrationText(c).length,
+      cost: narrationCost(c, isPictureBook(book)),
+      chars: narrationText(c, isPictureBook(book)).length,
       audio: audio ? { url: fileUrl(audio.id), download: fileUrl(audio.id, true), seconds: meta.seconds ?? 0, voice: meta.voice ?? "" } : null,
     };
   });

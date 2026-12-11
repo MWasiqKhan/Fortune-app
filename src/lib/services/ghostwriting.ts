@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { z } from "zod";
 import { db } from "../db";
-import { AUDIENCES, CHAPTER_LENGTHS, CREDIT_COSTS, chapterLength, type AudienceId, type ChapterLength } from "../config";
+import { AUDIENCES, CHAPTER_LENGTHS, CREDIT_COSTS, chapterLength, isPictureBook, lengthAllowed, PICTURE_BOOK, type AudienceId, type ChapterLength } from "../config";
 import { AIError, generateJSON, generateText, streamText, type StreamEnd } from "../ai";
 import { completeJob, failJob, jobFailedError, runJob, startJob } from "../jobs";
 import { AppError } from "../errors";
@@ -32,6 +32,11 @@ export const bookInput = z.object({
   idea: z.string().trim().min(10, "Please describe your idea in at least a sentence").max(5000),
 });
 
+/** The picture-book length only suits young children — refuse it for other audiences. */
+export function checkLength(length: string | null | undefined, audience: string) {
+  if (length && !lengthAllowed(length, audience)) throw new AppError("The picture book length is only for Children (5–8). Please choose another length.");
+}
+
 export async function getOwnedBook(userId: string, bookId: string) {
   const book = await db.book.findFirst({ where: { id: bookId, userId } });
   if (!book) throw new AppError("Book not found.", 404, "NOT_FOUND");
@@ -40,7 +45,9 @@ export async function getOwnedBook(userId: string, bookId: string) {
 
 export async function generateOutline(userId: string, bookId: string, chapterCount: number) {
   const book = await getOwnedBook(userId, bookId);
-  const count = Math.min(Math.max(Math.round(chapterCount) || 10, 3), 30);
+  const count = isPictureBook(book)
+    ? Math.min(Math.max(Math.round(chapterCount) || PICTURE_BOOK.defaultPages, PICTURE_BOOK.minPages), PICTURE_BOOK.maxPages)
+    : Math.min(Math.max(Math.round(chapterCount) || 10, 3), 30);
   const cost = CREDIT_COSTS["ghostwriting.outline"];
 
   return runJob(
