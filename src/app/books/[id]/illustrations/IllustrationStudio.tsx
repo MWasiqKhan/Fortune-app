@@ -306,7 +306,7 @@ function SceneCard({
         )}
         {s.currentFileId && (
           <div className="flex flex-wrap gap-2">
-            <a href={fileUrl(s.currentFileId, true)} className="btn-outline px-2 py-1 text-xs">⬇ Download</a>
+            <a href={fileUrl(s.currentFileId, true)} className="btn-secondary btn-sm">Download</a>
             <button
               className="btn-outline px-2 py-1 text-xs"
               disabled={busy !== null}
@@ -317,7 +317,7 @@ function SceneCard({
                 })
               }
             >
-              ⬇ 300 DPI PNG (print)
+              300 DPI PNG (print)
             </button>
           </div>
         )}

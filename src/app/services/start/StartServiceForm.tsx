@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
+import { FileDrop } from "@/components/ui/FileDrop";
 
 type Option = { id: string; label: string };
 
@@ -29,21 +30,18 @@ export function StartServiceForm({ service, audiences, defaultAuthor }: { servic
   }
 
   return (
-    <form onSubmit={onSubmit} className="card mt-6 space-y-4">
+    <form onSubmit={onSubmit} className="card mt-6 space-y-5 sm:p-8">
       <div>
         <label className="label" htmlFor="file">Your manuscript {service.file ? "" : "(optional)"}</label>
-        <input
+        <FileDrop
           id="file"
           name="file"
-          type="file"
           accept=".docx,.txt,.md,.markdown"
           required={service.file}
-          onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
-          className="input file:mr-3 file:rounded-md file:border-0 file:bg-paper file:px-3 file:py-1"
+          label="Drop your manuscript here or click to choose"
+          hint="Word (.docx), text (.txt) or Markdown (.md), max 4 MB. Chapters are found from “Chapter 1”-style lines or headings. Your text is not changed."
+          onFile={(f) => setFileName(f?.name ?? "")}
         />
-        <p className="mt-1 text-xs text-ink-soft">
-          Word (.docx), text (.txt) or Markdown (.md), max 4 MB. Chapters are found from &quot;Chapter 1&quot;-style lines or headings. Your text is not changed.
-        </p>
       </div>
       <div>
         <label className="label" htmlFor="title">Book title</label>

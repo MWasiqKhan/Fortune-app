@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { LogoLockup } from "./shell/Logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
-import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export function AuthForm({
   mode,
@@ -37,12 +37,11 @@ export function AuthForm({
   }
 
   return (
-    <div className="mx-auto max-w-sm">
-      <p className="mb-4 text-center font-serif text-2xl font-bold">
-        {APP_NAME}
-        <span className="block font-sans text-xs font-normal tracking-wide text-ink-soft italic">{APP_TAGLINE}</span>
-      </p>
-      <div className="card">
+    <div className="mx-auto max-w-md py-4 sm:py-10">
+      <div className="mb-6 flex justify-center">
+        <LogoLockup href="/" />
+      </div>
+      <div className="card sm:p-8">
         <h1 className="h1">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
         <p className="mt-1 muted">{mode === "login" ? "Log in to continue writing." : `Get ${bonus} free credits to start.`}</p>
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
@@ -56,7 +55,7 @@ export function AuthForm({
             <div>
               <label className="label" htmlFor="inviteCode">Invite code</label>
               <input id="inviteCode" name="inviteCode" required defaultValue={inviteCode} className="input uppercase" autoComplete="off" />
-              <p className="mt-1 text-xs text-ink-soft">We are in private testing — you need an invite code to sign up.</p>
+              <p className="meta mt-1">We are in private testing — you need an invite code to sign up.</p>
             </div>
           )}
           <div>
@@ -74,19 +73,23 @@ export function AuthForm({
               className="input"
               autoComplete={mode === "login" ? "current-password" : "new-password"}
             />
-            {mode === "signup" && <p className="mt-1 text-xs text-ink-soft">At least 8 characters.</p>}
+            {mode === "signup" && <p className="meta mt-1">At least 8 characters.</p>}
           </div>
-          {error && <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{error}</p>}
+          {error && (
+            <p role="alert" className="rounded-[10px] bg-danger-bg p-3 text-[14px] text-danger">
+              {error}
+            </p>
+          )}
           <button className="btn-primary w-full" disabled={loading}>
             {loading ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}
           </button>
         </form>
       </div>
-      <p className="mt-4 text-center text-sm text-ink-soft">
+      <p className="mt-5 text-center text-[14px] text-text-muted">
         {mode === "login" ? (
-          <>No account? <Link href="/signup" className="font-semibold text-ink underline">Sign up</Link></>
+          <>No account? <Link href="/signup" className="link">Sign up</Link></>
         ) : (
-          <>Already have an account? <Link href="/login" className="font-semibold text-ink underline">Log in</Link></>
+          <>Already have an account? <Link href="/login" className="link">Log in</Link></>
         )}
       </p>
     </div>

@@ -15,10 +15,14 @@ export default async function StartServicePage({ searchParams }: PageProps<"/ser
 
   return (
     <div className="mx-auto max-w-2xl">
-      <Link href="/services" className="text-sm text-ink-soft hover:underline">← All services</Link>
-      <h1 className="h1 mt-2">
-        {s.icon} {s.name}
-      </h1>
+      <nav aria-label="Breadcrumb" className="meta">
+        <Link href="/services" className="hover:text-ink hover:underline">
+          Services
+        </Link>{" "}
+        / <span className="text-ink">{s.name}</span>
+      </nav>
+      <p className="eyebrow mt-4">{s.tag}</p>
+      <h1 className="h1 mt-1">{s.name}</h1>
       <p className="mt-1 muted">{s.text}</p>
       <StartServiceForm
         service={{ id: s.id, file: s.file, next: s.next }}

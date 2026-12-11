@@ -24,9 +24,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   return (
     <div className="space-y-6">
       <h1 className="h1">{APP_NAME} admin</h1>
-      <nav className="flex gap-2 overflow-x-auto">
+      <nav aria-label="Admin sections" className="inline-flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-surface-soft p-1">
         {TABS.map((t) => (
-          <Link key={t} href={`/admin?tab=${t}`} className={`${tab === t ? "btn-primary" : "btn-outline"} capitalize`}>
+          <Link
+            key={t}
+            href={`/admin?tab=${t}`}
+            aria-current={tab === t ? "page" : undefined}
+            className={`flex min-h-10 items-center rounded-lg px-4 text-[14px] font-semibold whitespace-nowrap capitalize ${tab === t ? "bg-surface text-ink shadow-card" : "text-text-muted hover:text-ink"}`}
+          >
             {t === "content" ? "Content check" : t}
           </Link>
         ))}
@@ -72,17 +77,17 @@ async function Overview() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <div key={s.label} className="card">
-            <p className="text-xs text-ink-soft">{s.label}</p>
-            <p className="mt-1 text-2xl font-bold">{s.value}</p>
+            <p className="eyebrow">{s.label}</p>
+            <p className="mt-1 font-serif text-[28px] leading-none font-semibold text-ink">{s.value}</p>
           </div>
         ))}
       </div>
-      <div className="card overflow-x-auto p-0">
+      <div className="card max-h-[70vh] overflow-auto p-0">
         <table className="w-full text-sm">
-          <thead className="bg-paper text-left text-xs text-ink-soft">
+          <thead className="sticky top-0 z-10 bg-surface-active text-left text-[12px] tracking-[0.06em] text-text-muted uppercase">
             <tr><th className="p-3">Job type</th><th className="p-3 text-right">Count</th><th className="p-3 text-right">Credits charged</th></tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border [&>tr:nth-child(even)]:bg-surface-soft">
             {byType.map((r) => (
               <tr key={r.type}>
                 <td className="p-3">{jobLabel(r.type)}</td>
@@ -137,12 +142,12 @@ async function Users({ q }: { q: string }) {
 async function Jobs() {
   const jobs = await db.job.findMany({ orderBy: { createdAt: "desc" }, take: 150, include: { user: { select: { email: true } } } });
   return (
-    <div className="card overflow-x-auto p-0">
+    <div className="card max-h-[70vh] overflow-auto p-0">
       <table className="w-full min-w-[640px] text-sm">
-        <thead className="bg-paper text-left text-xs text-ink-soft">
+        <thead className="sticky top-0 z-10 bg-surface-active text-left text-[12px] tracking-[0.06em] text-text-muted uppercase">
           <tr><th className="p-3">When</th><th className="p-3">User</th><th className="p-3">Type</th><th className="p-3">Status</th><th className="p-3">Provider</th><th className="p-3 text-right">Cost</th></tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-border [&>tr:nth-child(even)]:bg-surface-soft">
           {jobs.map((j) => (
             <tr key={j.id} title={j.error ?? ""}>
               <td className="p-3 whitespace-nowrap">{fmtDate(j.createdAt)}</td>
@@ -170,12 +175,12 @@ async function Jobs() {
 async function Payments() {
   const payments = await db.payment.findMany({ orderBy: { createdAt: "desc" }, take: 150, include: { user: { select: { email: true } } } });
   return (
-    <div className="card overflow-x-auto p-0">
+    <div className="card max-h-[70vh] overflow-auto p-0">
       <table className="w-full min-w-[560px] text-sm">
-        <thead className="bg-paper text-left text-xs text-ink-soft">
+        <thead className="sticky top-0 z-10 bg-surface-active text-left text-[12px] tracking-[0.06em] text-text-muted uppercase">
           <tr><th className="p-3">When</th><th className="p-3">User</th><th className="p-3">Kind</th><th className="p-3">Product</th><th className="p-3 text-right">Amount</th></tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="divide-y divide-border [&>tr:nth-child(even)]:bg-surface-soft">
           {payments.length === 0 && <tr><td className="p-4 muted" colSpan={5}>No payments yet.</td></tr>}
           {payments.map((p) => (
             <tr key={p.id}>
@@ -204,12 +209,12 @@ async function Invites() {
           : 'Anyone can sign up. Set SIGNUP_MODE="invite" in the environment variables to require a code.'}
       </p>
       <CreateInvite />
-      <div className="card overflow-x-auto p-0">
+      <div className="card max-h-[70vh] overflow-auto p-0">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-paper text-left text-xs text-ink-soft">
+          <thead className="sticky top-0 z-10 bg-surface-active text-left text-[12px] tracking-[0.06em] text-text-muted uppercase">
             <tr><th className="p-3">Code</th><th className="p-3">Used</th><th className="p-3">Note</th><th className="p-3">Created</th><th className="p-3"></th></tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border [&>tr:nth-child(even)]:bg-surface-soft">
             {invites.length === 0 && <tr><td className="p-4 muted" colSpan={5}>No invite codes yet.</td></tr>}
             {invites.map((i) => (
               <tr key={i.id} className={i.active ? "" : "opacity-50"}>
@@ -249,12 +254,12 @@ async function ContentCheck() {
         The owner can open the chapter and regenerate it (or fix the last sentence and save). Daily limits now: {limits.perUserJobs} AI jobs per user,
         {" "}{fmtNum(limits.globalCredits)} credits of AI work for all users together.
       </p>
-      <div className="card overflow-x-auto p-0">
+      <div className="card max-h-[70vh] overflow-auto p-0">
         <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-paper text-left text-xs text-ink-soft">
+          <thead className="sticky top-0 z-10 bg-surface-active text-left text-[12px] tracking-[0.06em] text-text-muted uppercase">
             <tr><th className="p-3">Book</th><th className="p-3">Chapter</th><th className="p-3">Owner</th><th className="p-3">Ends with</th></tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody className="divide-y divide-border [&>tr:nth-child(even)]:bg-surface-soft">
             {bad.length === 0 && <tr><td className="p-4 muted" colSpan={4}>All chapters end with a complete sentence</td></tr>}
             {bad.map((c) => (
               <tr key={c.id}>
