@@ -325,3 +325,15 @@ export const STANDALONE_SERVICES = [
   { id: "kdp", icon: "📦", name: "Amazon KDP prep", file: true, next: "/publish", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits for the files`, text: "Kindle EPUB, print-ready interior PDF, full-wrap cover, copy-paste Amazon details and a KDP step-by-step guide." },
 ] as const;
 export type StandaloneServiceId = (typeof STANDALONE_SERVICES)[number]["id"];
+
+/** The 8 service cards (dashboard, services hub, landing page). Prices come from CREDIT_COSTS. */
+export const SERVICE_CARDS = [
+  { tag: "Write", name: "Ghostwriting", href: "/books/new", text: "Idea → outline → chapters, at the length you choose.", price: `From ${CREDIT_COSTS["ghostwriting.outline"]} credits` },
+  { tag: "Polish", name: "Editing", href: "/editing", text: "Proofread, line edit or feedback, with every change shown.", price: `${CREDIT_COSTS["editing.per1000Words"]} credits / 1,000 words` },
+  { tag: "Format", name: "Manuscript & format", href: "/services/start?service=formatting", text: "Trim size, font, title and copyright pages, contents.", price: "Free · files " + CREDIT_COSTS["publishing.epubPdf"] + " credits" },
+  { tag: "Design", name: "Cover design", href: "/services/start?service=cover", text: "AI artwork or your own picture, with title and author.", price: `${CREDIT_COSTS["design.cover"]} credits · own picture free` },
+  { tag: "Illustrate", name: "Illustrations", href: "/illustrations", text: "One art style, characters that look the same on every page.", price: `From ${CREDIT_COSTS["illustration.draft"]} credits` },
+  { tag: "Listen", name: "Audiobook", href: "/services/start?service=audiobook", text: "One AI narrator reads your book — an MP3 per chapter.", price: `${CREDIT_COSTS["audiobook.per1000Chars"]} credits / 1,000 characters` },
+  { tag: "Launch", name: "Marketing kit", href: "/services/start?service=marketing", text: "Blurb, Amazon description, keywords, posts, ads, emails.", price: `${CREDIT_COSTS["marketing.kit"]} credits` },
+  { tag: "Publish", name: "Amazon KDP files", href: "/services/start?service=kdp", text: "Kindle EPUB, print PDF, wrap cover and a KDP guide.", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits` },
+] as const;
