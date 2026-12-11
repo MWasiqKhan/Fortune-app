@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { diffWords } from "@/lib/diff";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
-import { api } from "@/lib/client";
+import { api, downloadPost } from "@/lib/client";
 import { useConfirm } from "@/components/ConfirmDialog";
 
 type Mode = { id: string; label: string; description: string };
@@ -31,6 +31,29 @@ export function EditingStudio(props: {
   const [result, setResult] = useState<Result | null>(null);
   const [applied, setApplied] = useState(false);
   const [showChanges, setShowChanges] = useState(true);
+  const [docName, setDocName] = useState(""); // the uploaded .docx, so the edit can be downloaded as .docx too
+  const [reading, setReading] = useState(false);
+
+  /** Read an uploaded Word / text file into the text box (free). */
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setReading(true);
+    setError("");
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      const res = await fetch("/api/manuscript/text", { method: "POST", body: form });
+      const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
+      if (!res.ok || data.text === undefined) throw new Error(data.error || `Could not read the file (${res.status})`);
+      setText(data.text);
+      setDocName(file.name);
+      setSource("text");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setReading(false);
+    }
+  }
 
   const chapter = props.chapters.find((c) => c.id === chapterId);
   const words = source === "text" ? countWords(text) : chapter?.words ?? 0;
@@ -89,7 +112,14 @@ export function EditingStudio(props: {
         </div>
 
         {source === "text" ? (
-          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className="input prose-book" placeholder="Paste your text here…" />
+          <div className="space-y-2">
+            <label className="btn-outline inline-flex cursor-pointer py-1.5 text-sm">
+              {reading ? "Reading…" : "📄 Upload a Word document (.docx)"}
+              <input type="file" accept=".docx,.txt,.md" className="hidden" disabled={reading} onChange={(e) => upload(e.target.files?.[0])} />
+            </label>
+            {docName && <span className="ml-2 text-xs text-ink-soft">{docName}</span>}
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className="input prose-book" placeholder="Paste your text here — or upload a .docx above…" />
+          </div>
         ) : (
           <select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="input">
             {props.chapters.map((c) => (
@@ -130,6 +160,11 @@ export function EditingStudio(props: {
               <h2 className="font-semibold">{result.mode === "developmental" ? "Editor's feedback" : "Edited version"}</h2>
               <div className="flex gap-2">
                 <button className="btn-outline py-1.5" onClick={() => navigator.clipboard.writeText(result.result)}>Copy</button>
+                {result.mode !== "developmental" && (
+                  <button className="btn-outline py-1.5" onClick={() => downloadPost("/api/editing/docx", { text: result.result, name: docName || "edited" }).catch((e) => setError((e as Error).message))}>
+                    ⬇ .docx
+                  </button>
+                )}
                 {source === "chapter" && result.mode !== "developmental" && (
                   <button className="btn-primary py-1.5" onClick={applyToChapter} disabled={applied}>
                     {applied ? "Applied ✓" : "Apply to chapter"}

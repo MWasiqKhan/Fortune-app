@@ -9,6 +9,7 @@ export function Navbar({ user }: { user: CurrentUser | null }) {
     ? [
         { href: "/dashboard", label: "Dashboard" },
         { href: "/books", label: "My Books" },
+        { href: "/services", label: "Services" },
         { href: "/editing", label: "Editing" },
         { href: "/illustrations", label: "Illustrations" },
         { href: "/pricing", label: "Pricing" },

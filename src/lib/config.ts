@@ -310,3 +310,18 @@ export type IllustrationPlacement = keyof typeof ILLUSTRATION_PLACEMENTS;
 /** Length choices for the book forms; `only` = the audiences a length is offered for. */
 export const lengthOptions = () =>
   Object.entries(CHAPTER_LENGTHS).map(([id, l]) => ({ id, label: l.label, ...(id === "picture" ? { only: PICTURE_BOOK.audiences } : {}) }));
+
+/**
+ * Standalone services (Stage 4): one service on the author's OWN book, without the AI writing it.
+ * `next` = the book page to open after the book is created; `file` = a manuscript upload is needed.
+ */
+export const STANDALONE_SERVICES = [
+  { id: "import", icon: "📥", name: "Import my manuscript", file: true, next: "", price: "Free", text: "Upload your finished book (.docx, .txt or .md). It is split into chapters — then use any service on it." },
+  { id: "formatting", icon: "📐", name: "Formatting only", file: true, next: "/manuscript", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits for the files`, text: "Your manuscript as a properly formatted book: trim size, font, title page, copyright page, table of contents." },
+  { id: "cover", icon: "🎨", name: "Cover only", file: false, next: "/cover", price: `${CREDIT_COSTS["design.cover"]} credits (AI) · own picture free`, text: "A cover for a book you wrote yourself: AI artwork or your own picture, with your title and name." },
+  { id: "audiobook", icon: "🎧", name: "Audiobook only", file: true, next: "/audiobook", price: `${CREDIT_COSTS["audiobook.per1000Chars"]} credits per 1,000 characters`, text: "An AI narrator reads your manuscript — one MP3 per chapter, one voice for the whole book." },
+  { id: "marketing", icon: "📣", name: "Marketing only", file: false, next: "/marketing", price: `${CREDIT_COSTS["marketing.kit"]} credits`, text: "Blurb, Amazon description, 7 KDP keywords, categories, social posts, ads and launch emails for your book." },
+  { id: "editing", icon: "🔍", name: "Edit a Word document", file: false, next: "", href: "/editing?source=docx", price: `${CREDIT_COSTS["editing.per1000Words"]} credits per 1,000 words`, text: "Upload a .docx, proofread or line edit it with every change shown, and download the edited .docx." },
+  { id: "kdp", icon: "📦", name: "Amazon KDP prep", file: true, next: "/publish", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits for the files`, text: "Kindle EPUB, print-ready interior PDF, full-wrap cover, copy-paste Amazon details and a KDP step-by-step guide." },
+] as const;
+export type StandaloneServiceId = (typeof STANDALONE_SERVICES)[number]["id"];

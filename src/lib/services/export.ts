@@ -42,6 +42,20 @@ async function toDocx(book: { title: string; genre: string; authorName: string }
   return Packer.toBuffer(doc);
 }
 
+/** Plain text (e.g. an edited text from the Editing studio) as a simple Word document. Free. */
+export async function textToDocx(title: string, text: string) {
+  const doc = new Document({
+    title: title || "Edited text",
+    styles: { default: { document: { run: { font: "Georgia", size: 24 } } } },
+    sections: [
+      {
+        children: paragraphs(text).map((p) => new Paragraph({ children: [new TextRun(p)], spacing: { after: 200, line: 360 } })),
+      },
+    ],
+  });
+  return new Uint8Array(await Packer.toBuffer(doc));
+}
+
 export async function exportBook(userId: string, bookId: string, format: ExportFormat) {
   const book = await getOwnedBook(userId, bookId);
   const chapters = await db.chapter.findMany({ where: { bookId, NOT: { content: "" } }, orderBy: { number: "asc" } });
