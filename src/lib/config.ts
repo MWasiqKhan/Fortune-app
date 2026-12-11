@@ -337,3 +337,6 @@ export const SERVICE_CARDS = [
   { tag: "Launch", name: "Marketing kit", href: "/services/start?service=marketing", text: "Blurb, Amazon description, keywords, posts, ads, emails.", price: `${CREDIT_COSTS["marketing.kit"]} credits` },
   { tag: "Publish", name: "Amazon KDP files", href: "/services/start?service=kdp", text: "Kindle EPUB, print PDF, wrap cover and a KDP guide.", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits` },
 ] as const;
+
+/** Rough printed page count for display (≈ 250 words per page; the real count comes from the PDF build). */
+export const estimatePages = (words: number) => Math.max(1, Math.round(words / 250));

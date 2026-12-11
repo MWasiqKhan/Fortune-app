@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api, downloadPost } from "@/lib/client";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { MoreHorizontal } from "lucide-react";
+import { Spinner } from "@/components/ui/Spinner";
 
 type Unit = { one: string; many: string; One: string; Many: string };
 const CHAPTER_UNIT: Unit = { one: "chapter", many: "chapters", One: "Chapter", Many: "Chapters" };
@@ -58,40 +60,6 @@ export function OutlineButton({
         </button>
       </div>
       <ErrorNote message={error} compact />
-    </div>
-  );
-}
-
-export function ExportButtons({ bookId, disabled }: { bookId: string; disabled: boolean }) {
-  const router = useRouter();
-  const [loading, setLoading] = useState<string | null>(null);
-  const [error, setError] = useState("");
-
-  async function run(format: "docx" | "md") {
-    setLoading(format);
-    setError("");
-    try {
-      await downloadPost(`/api/books/${bookId}/export`, { format });
-      router.refresh();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLoading(null);
-    }
-  }
-
-  return (
-    <div className="mt-3">
-      <div className="grid grid-cols-2 gap-2">
-        <button className="btn-outline" disabled={disabled || !!loading} onClick={() => run("docx")}>
-          {loading === "docx" ? "…" : "Word (.docx)"}
-        </button>
-        <button className="btn-outline" disabled={disabled || !!loading} onClick={() => run("md")}>
-          {loading === "md" ? "…" : "Markdown (.md)"}
-        </button>
-      </div>
-      {disabled && <p className="mt-2 text-xs text-ink-soft">Write at least one chapter first.</p>}
-      <div className="mt-2"><ErrorNote message={error} compact /></div>
     </div>
   );
 }
@@ -186,37 +154,74 @@ export function TitleCaseHint({ bookId, suggestion }: { bookId: string; suggesti
     router.refresh();
   }
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg bg-gold-soft p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-gold-soft-border bg-gold-soft p-3 text-[14px] text-gold-soft-text">
       <span>
         Book titles are usually written in Title Case: <b>{suggestion}</b>
       </span>
-      <button className="btn-primary py-1.5" disabled={busy} onClick={() => send({ title: suggestion })}>
+      <button className="btn-primary btn-sm" disabled={busy} onClick={() => send({ title: suggestion })}>
         Use &quot;{suggestion}&quot;
       </button>
-      <button className="btn-outline py-1.5" disabled={busy} onClick={() => send({ settings: { titleCaseDismissed: true } })}>
+      <button className="btn-secondary btn-sm" disabled={busy} onClick={() => send({ settings: { titleCaseDismissed: true } })}>
         Keep my spelling
       </button>
     </div>
   );
 }
 
-export function DeleteBookButton({ bookId }: { bookId: string }) {
+/** "⋯" menu in the book header: Quick export (.docx / .md) and Delete book (with a confirmation dialog). */
+export function BookMenu({ bookId, exportCost, canExport }: { bookId: string; exportCost: number; canExport: boolean }) {
   const router = useRouter();
   const [confirmDialog, ask] = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  async function exportAs(format: "docx" | "md") {
+    setBusy(format);
+    setError("");
+    try {
+      await downloadPost(`/api/books/${bookId}/export`, { format });
+      setOpen(false);
+      router.refresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function remove() {
+    setOpen(false);
+    if (!(await ask({ title: "Delete this book?", message: "The book, all its chapters, pictures and files are deleted. This cannot be undone.", confirmLabel: "Delete book", danger: true }))) return;
+    await api(`/api/books/${bookId}`, undefined, "DELETE");
+    router.push("/books");
+    router.refresh();
+  }
+
+  const item = "flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[14px] hover:bg-surface-active disabled:opacity-50";
   return (
-    <>
-    {confirmDialog}
-    <button
-      className="btn-danger w-full"
-      onClick={async () => {
-        if (!(await ask({ title: "Delete this book?", message: "The book, all its chapters, pictures and files are deleted. This cannot be undone.", confirmLabel: "Delete book", danger: true }))) return;
-        await api(`/api/books/${bookId}`, undefined, "DELETE");
-        router.push("/books");
-        router.refresh();
-      }}
-    >
-      Delete book
-    </button>
-    </>
+    <div className="relative">
+      {confirmDialog}
+      <button type="button" className="btn-ghost h-11 w-11 px-0" aria-label="More actions for this book" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
+        <MoreHorizontal size={20} strokeWidth={1.8} aria-hidden />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-30 mt-1 w-64 rounded-xl border border-border bg-surface p-1.5 shadow-pop">
+          <p className="px-3 pt-2 pb-1 text-[12px] font-semibold tracking-[0.06em] text-text-muted uppercase">Quick export · {exportCost} cr</p>
+          <button role="menuitem" className={item} disabled={!canExport || !!busy} onClick={() => exportAs("docx")}>
+            Word (.docx) {busy === "docx" && <Spinner />}
+          </button>
+          <button role="menuitem" className={item} disabled={!canExport || !!busy} onClick={() => exportAs("md")}>
+            Markdown (.md) {busy === "md" && <Spinner />}
+          </button>
+          {!canExport && <p className="meta px-3 pb-1">Write at least one chapter first.</p>}
+          <div className="my-1 border-t border-border" />
+          <button role="menuitem" className={`${item} text-danger hover:bg-danger-bg`} onClick={remove}>
+            Delete book
+          </button>
+          {error && <div className="p-1"><ErrorNote message={error} compact /></div>}
+        </div>
+      )}
+    </div>
   );
 }

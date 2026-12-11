@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { ErrorNote } from "@/components/ErrorNote";
@@ -17,9 +17,9 @@ const newPlace = (): StoryPlace => ({ name: "", description: "" });
 function AIBadge({ onKeep, onRemove }: { onKeep: () => void; onRemove: () => void }) {
   return (
     <span className="flex items-center gap-1">
-      <span className="badge bg-gold-soft text-ink" title="Found by the AI in a chapter — please check it">added by AI</span>
-      <button className="btn-outline px-2 py-0.5 text-xs" onClick={onKeep}>✓ Keep</button>
-      <button className="btn-outline px-2 py-0.5 text-xs" onClick={onRemove}>Remove</button>
+      <span className="badge-warning" title="Found by the AI in a chapter — please check it">Added by AI</span>
+      <button className="btn-secondary btn-sm" onClick={onKeep}>Keep</button>
+      <button className="btn-ghost btn-sm" onClick={onRemove}>Remove</button>
     </span>
   );
 }
@@ -89,40 +89,56 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
       {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-serif text-xl font-bold">📖 Story Bible</h2>
+          <h2 className="font-serif text-[20px] font-semibold">Story Bible</h2>
           <p className="muted">
-            Fixed names and facts. Every chapter, edit and marketing text follows them exactly — fix a name here and new chapters use it.
+            Fixed names and facts every chapter follows. Fix a name here and new chapters use it.
             {review > 0 && <b className="text-ink"> {review} new name{review === 1 ? "" : "s"} to review.</b>}
           </p>
         </div>
         {props.writtenChapters > 0 && (
-          <button className="btn-outline" onClick={build} disabled={busy !== ""}>
-            {busy === "build" ? "Reading your chapters…" : `Build Story Bible from my chapters · ${props.buildCost} cr`}
+          <button className="btn-secondary btn-sm" onClick={build} disabled={busy !== ""}>
+            {busy === "build" ? "Reading your chapters…" : `Build from my chapters · ${props.buildCost} cr`}
           </button>
         )}
       </div>
 
       {!bible ? (
-        <div className="mt-4 rounded-lg bg-paper p-4 text-sm">
+        <div className="mt-4 rounded-[12px] bg-surface-soft p-4 text-[14px]">
           <p>
             This book has no Story Bible yet. It is created automatically with a new outline
             {props.writtenChapters > 0 ? ", or build it from the chapters you already wrote (button above)" : ""}.
           </p>
-          <button className="btn-outline mt-3 py-1.5" onClick={() => setBible({ ...EMPTY, characters: [newCharacter()], places: [newPlace()] })}>
+          <button className="btn-secondary btn-sm mt-3" onClick={() => setBible({ ...EMPTY, characters: [newCharacter()], places: [newPlace()] })}>
             Fill it in myself
           </button>
         </div>
       ) : (
-        <details className="mt-4" open={review > 0 || bible.characters.length === 0}>
-          <summary className="cursor-pointer text-sm font-semibold">
-            {bible.characters.length} characters · {bible.places.length} places · {bible.facts.length} key facts — show / edit
+        <>
+        {bible.characters.length > 0 && (
+          <ul className="mt-4 flex flex-wrap gap-2" aria-label="Characters">
+            {bible.characters.map((c, i) => (
+              <li key={i} className={`rounded-full border px-3 py-1 text-[13px] ${c.addedByAI ? "border-gold-soft-border bg-gold-soft" : "border-border bg-surface-soft"}`}>
+                <b className="font-semibold text-ink">{c.name || "Unnamed"}</b>
+                {c.role && <span className="text-text-muted"> · {c.role.length > 40 ? `${c.role.slice(0, 40)}…` : c.role}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {bible.places.length > 0 && (
+          <p className="mt-2 text-[13px] text-text-muted">
+            <span className="font-semibold text-text">Places:</span> {bible.places.map((p) => p.name).join(" · ")}
+          </p>
+        )}
+        <details className="mt-3" open={review > 0 || bible.characters.length === 0}>
+          <summary className="btn-secondary btn-sm cursor-pointer list-none">
+            Edit · {bible.characters.length} characters, {bible.places.length} places, {bible.facts.length} facts
           </summary>
           <div className="mt-4 space-y-5">
             <div>
               <h3 className="mb-2 text-sm font-semibold">Characters</h3>
               <div className="space-y-3">
                 {bible.characters.map((c, i) => (
-                  <div key={i} className={`rounded-lg border p-3 ${c.addedByAI ? "border-gold" : "border-line"}`}>
+                  <div key={i} className={`rounded-[12px] border p-3 ${c.addedByAI ? "border-gold-soft-border bg-gold-soft/40" : "border-border"}`}>
                     <div className="grid gap-2 sm:grid-cols-3">
                       <input value={c.name} onChange={(e) => setChar(i, { name: e.target.value })} className="input font-semibold" placeholder="Full name" />
                       <input value={c.role} onChange={(e) => setChar(i, { role: e.target.value })} className="input" placeholder="Role (e.g. grandmother)" />
@@ -142,8 +158,8 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
                   </div>
                 ))}
               </div>
-              <button className="btn-outline mt-2 py-1.5 text-sm" onClick={() => update((b) => ({ ...b, characters: [...b.characters, newCharacter()] }))}>
-                + Add character
+              <button className="btn-secondary btn-sm mt-2" onClick={() => update((b) => ({ ...b, characters: [...b.characters, newCharacter()] }))}>
+                Add character
               </button>
             </div>
 
@@ -151,7 +167,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
               <h3 className="mb-2 text-sm font-semibold">Places</h3>
               <div className="space-y-2">
                 {bible.places.map((p, i) => (
-                  <div key={i} className={`flex flex-col gap-2 rounded-lg border p-3 sm:flex-row ${p.addedByAI ? "border-gold" : "border-line"}`}>
+                  <div key={i} className={`flex flex-col gap-2 rounded-[12px] border p-3 sm:flex-row ${p.addedByAI ? "border-gold-soft-border bg-gold-soft/40" : "border-border"}`}>
                     <input value={p.name} onChange={(e) => setPlace(i, { name: e.target.value })} className="input font-semibold sm:w-56" placeholder="Name (e.g. Willow Cove)" />
                     <input value={p.description} onChange={(e) => setPlace(i, { description: e.target.value })} className="input flex-1" placeholder="Description" />
                     {p.addedByAI ? (
@@ -164,8 +180,8 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
                   </div>
                 ))}
               </div>
-              <button className="btn-outline mt-2 py-1.5 text-sm" onClick={() => update((b) => ({ ...b, places: [...b.places, newPlace()] }))}>
-                + Add place
+              <button className="btn-secondary btn-sm mt-2" onClick={() => update((b) => ({ ...b, places: [...b.places, newPlace()] }))}>
+                Add place
               </button>
             </div>
 
@@ -191,11 +207,12 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
             </div>
           </div>
         </details>
+        </>
       )}
 
       {bible && (
         <div className="mt-4 flex items-center gap-3">
-          <button className="btn-primary py-2" onClick={save} disabled={!dirty || busy !== ""}>
+          <button className="btn-primary" onClick={save} disabled={!dirty || busy !== ""}>
             {busy === "save" ? "Saving…" : "Save Story Bible (free)"}
           </button>
           {dirty && <span className="text-xs text-ink-soft">Unsaved changes</span>}
@@ -208,6 +225,8 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
     </section>
   );
 }
+
+const noopSubscribe = () => () => {};
 
 const TYPE_LABEL: Record<string, string> = {
   name: "Name changed",
@@ -223,12 +242,37 @@ export function ContinuityPanel(props: { bookId: string; report: ContinuityRepor
   const [report, setReport] = useState(props.report);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  // "Ignore" hides an issue in this browser only (the report itself is not changed)
+  const ignoreKey = `fp-ignored-${props.bookId}-${report?.checkedAt ?? ""}`;
+  const stored = useSyncExternalStore(
+    noopSubscribe,
+    () => {
+      try {
+        return localStorage.getItem(ignoreKey) ?? "[]";
+      } catch {
+        return "[]";
+      }
+    },
+    () => "[]",
+  );
+  const [justIgnored, setJustIgnored] = useState<number[]>([]);
+  const ignored = [...(JSON.parse(stored) as number[]), ...justIgnored];
+  function ignore(i: number) {
+    const next = [...ignored, i];
+    setJustIgnored((j) => [...j, i]);
+    try {
+      localStorage.setItem(ignoreKey, JSON.stringify(next));
+    } catch {
+      // storage blocked — only hidden until the page reloads
+    }
+  }
 
   async function run() {
     setLoading(true);
     setError("");
     try {
       setReport((await api<{ report: ContinuityReport }>(`/api/books/${props.bookId}/continuity`)).report);
+      setJustIgnored([]);
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -237,50 +281,51 @@ export function ContinuityPanel(props: { bookId: string; report: ContinuityRepor
     }
   }
 
+  const open = report ? report.issues.map((it, i) => ({ it, i })).filter(({ i }) => !ignored.includes(i)) : [];
+
   return (
-    <section className="card">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="card" id="continuity">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-serif text-xl font-bold">🔎 Continuity check</h2>
-          <p className="muted">
-            Reads every chapter against the Story Bible: changed names and places, repeated openings or endings, contradictions, middle chapters
-            that end like the book is over.
-          </p>
+          <h2 className="font-serif text-[20px] font-semibold">Continuity check</h2>
+          {report && open.length > 0 && <p className="text-[14px] font-semibold text-danger">{open.length} to review</p>}
+          <p className="muted">Reads every chapter against the Story Bible: changed names and places, repeated openings or endings, contradictions, middle chapters that end like the book is over.</p>
         </div>
-        <button className="btn-outline" onClick={run} disabled={loading || props.writtenChapters === 0}>
+        <button className="btn-secondary btn-sm" onClick={run} disabled={loading || props.writtenChapters === 0}>
           {loading ? `Checking ${props.writtenChapters} chapters… (~1 min)` : `Check continuity · ${props.cost} cr`}
         </button>
       </div>
-      {!props.hasBible && <p className="mt-2 text-xs text-ink-soft">Tip: build the Story Bible first — the check is much better with it.</p>}
+      {!props.hasBible && <p className="meta mt-2">Tip: build the Story Bible first — the check is much better with it.</p>}
       <div className="mt-2">
         <ErrorNote message={error} />
       </div>
       {report && (
-        <div className="mt-4">
-          <p className="text-xs text-ink-soft">
+        <div className="mt-3">
+          <p className="meta">
             Checked {fmtDate(report.checkedAt)}
             {report.notChecked.length > 0 && ` · chapters ${report.notChecked.join(", ")} could not be checked (service busy) — run it again later`}
           </p>
-          {report.issues.length === 0 ? (
-            <p className="mt-2 rounded-lg bg-success-bg p-3 text-sm text-success">No continuity problems found ✓</p>
+          {open.length === 0 ? (
+            <p className="mt-2 rounded-[10px] bg-success-bg p-3 text-[14px] text-success">{report.issues.length ? "All issues reviewed." : "No continuity problems found."}</p>
           ) : (
-            <ul className="mt-2 divide-y divide-line">
-              {report.issues.map((it, i) => (
-                <li key={i} className="py-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span>
-                      <span className="badge mr-2 bg-danger-bg text-danger">{TYPE_LABEL[it.type] ?? it.type}</span>
-                      <b>
-                        Chapter {it.chapterNumber}: {it.chapterTitle}
-                      </b>
-                    </span>
-                    <Link href={`/books/${props.bookId}/chapters/${it.chapterId}`} className="text-xs font-semibold underline">
-                      Open chapter →
+            <ul className="mt-3 space-y-3">
+              {open.map(({ it, i }) => (
+                <li key={i} className="rounded-[12px] border border-border p-3 text-[14px]">
+                  <p className="text-[12px] font-semibold tracking-[0.06em] text-danger uppercase">{TYPE_LABEL[it.type] ?? it.type}</p>
+                  <p className="mt-0.5 font-semibold text-ink">
+                    Chapter {it.chapterNumber}: {it.chapterTitle}
+                  </p>
+                  <p className="mt-1 text-text">{it.problem}</p>
+                  {it.quote && <p className="meta mt-1 italic">&quot;{it.quote}&quot;</p>}
+                  {it.fix && <p className="mt-1 text-[13px] text-info">Suggestion: {it.fix}</p>}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Link href={`/books/${props.bookId}/chapters/${it.chapterId}`} className="btn-secondary btn-sm">
+                      Open chapter
                     </Link>
+                    <button type="button" className="btn-ghost btn-sm" onClick={() => ignore(i)}>
+                      Ignore
+                    </button>
                   </div>
-                  <p className="mt-1">{it.problem}</p>
-                  {it.quote && <p className="mt-1 text-xs text-ink-soft italic">&quot;{it.quote}&quot;</p>}
-                  {it.fix && <p className="mt-1 text-xs">💡 {it.fix}</p>}
                 </li>
               ))}
             </ul>

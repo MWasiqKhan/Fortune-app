@@ -21,7 +21,7 @@ export function Sidebar({ user }: { user: ShellUser }) {
 
   return (
     <aside
-      className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-surface md:flex ${collapsed ? "w-[88px] items-center px-3 py-5" : "w-[248px] px-4 py-5"}`}
+      className={`sticky top-0 hidden h-screen shrink-0 flex-col overflow-y-auto border-r border-border bg-surface md:flex ${collapsed ? "w-[88px] items-center px-3 py-5" : "w-[248px] px-4 py-5"}`}
     >
       {collapsed ? (
         <Link href="/dashboard" aria-label="Fortune Studio home">
