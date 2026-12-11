@@ -10,6 +10,22 @@ import { readSettings } from "../book-settings";
 const isVoice = (id: string | null | undefined) => NARRATOR_VOICES.some((v) => v.id === id);
 export const voiceLabel = (id: string | null | undefined) => NARRATOR_VOICES.find((v) => v.id === id)?.label ?? "";
 
+/**
+ * The ONE narrator of a book's audiobook. Books narrated before the narrator lock existed have no
+ * `audiobookVoice` yet: then the voice of the earliest narrated chapter counts, and is saved (Round 3 B.6).
+ */
+export async function audiobookNarrator(book: { id: string; audiobookVoice: string | null }): Promise<string | null> {
+  if (isVoice(book.audiobookVoice)) return book.audiobookVoice;
+  const files = await db.bookFile.findMany({ where: { bookId: book.id, kind: "audio_chapter" }, select: { meta: true, chapter: { select: { number: true } } } });
+  const first = files
+    .map((f) => ({ number: f.chapter?.number ?? Infinity, voice: (f.meta as { voice?: string } | null)?.voice }))
+    .filter((f) => isVoice(f.voice))
+    .sort((a, b) => a.number - b.number)[0];
+  if (!first?.voice) return null;
+  await db.book.updateMany({ where: { id: book.id, audiobookVoice: null }, data: { audiobookVoice: first.voice } });
+  return first.voice;
+}
+
 /** Exactly what the narrator reads for a chapter (the price is based on its length). */
 export const narrationText = (ch: { number: number; title: string; content: string }) => `Chapter ${ch.number}. ${ch.title}.\n\n${ch.content.trim()}`;
 
@@ -26,7 +42,7 @@ export async function narrateChapter(userId: string, chapterId: string, voiceId?
   if (!chapter) throw new AppError("Chapter not found.", 404, "NOT_FOUND");
   if (!chapter.content.trim()) throw new AppError("This chapter is empty — write it first.");
   const { book } = chapter;
-  const locked = isVoice(book.audiobookVoice) ? book.audiobookVoice! : null;
+  const locked = await audiobookNarrator(book);
   const voice = isVoice(voiceId) ? voiceId! : (locked ?? readSettings(book.settings).narratorVoice);
   if (locked && voice !== locked) {
     throw new AppError(

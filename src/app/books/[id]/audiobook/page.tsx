@@ -5,7 +5,7 @@ import { pageUser } from "@/lib/auth";
 import { readSettings } from "@/lib/book-settings";
 import { CREDIT_COSTS, NARRATOR_VOICES } from "@/lib/config";
 import { fileUrl } from "@/lib/book-files";
-import { narrationCost, narrationSpeed, narrationText } from "@/lib/services/audiobook";
+import { audiobookNarrator, narrationCost, narrationSpeed, narrationText } from "@/lib/services/audiobook";
 import { AudiobookStudio } from "./AudiobookStudio";
 
 export default async function AudiobookPage({ params }: PageProps<"/books/[id]/audiobook">) {
@@ -20,7 +20,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
   });
   if (!book) notFound();
   const settings = readSettings(book.settings);
-  const secondsPer1000 = await narrationSpeed();
+  const [secondsPer1000, narrator] = await Promise.all([narrationSpeed(), audiobookNarrator(book)]);
 
   const chapters = book.chapters.map((c) => {
     const audio = book.files.find((f) => f.chapterId === c.id);
@@ -54,8 +54,8 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
           bookId={book.id}
           chapters={chapters}
           voices={NARRATOR_VOICES.map((v) => ({ id: v.id, label: v.label }))}
-          lockedVoice={NARRATOR_VOICES.some((v) => v.id === book.audiobookVoice) ? book.audiobookVoice : null}
-          defaultVoice={book.audiobookVoice ?? settings.narratorVoice}
+          lockedVoice={narrator}
+          defaultVoice={narrator ?? settings.narratorVoice}
           previewCost={CREDIT_COSTS["audiobook.preview"]}
           secondsPer1000Chars={secondsPer1000}
         />
