@@ -25,6 +25,11 @@ const bookBlock = (b: BookInfo) => {
   return `Title: ${b.title}\nGenre: ${b.genre}\nAudience and reading level: ${audienceText(b)}\nSynopsis / core idea: ${b.idea}${bible ? `\n\n${bible}` : ""}`;
 };
 
+/** The author's names are final (Round 3 B.2) — said in every prompt that names characters. */
+const AUTHOR_NAMES_RULE = `NAMES: every name the author wrote in the idea is FINAL. Use it exactly as written — never lengthen it, add a surname or swap it for another name (if the idea says "Pip", the character is "Pip", not "Pipwick"; if it says "Owl", the owl is called "Owl").
+Never create a second character for one the author already described (one owl called "Owl" — not "Owl" plus another named owl).
+Characters the idea describes WITHOUT a name stay unnamed (e.g. "the star", "the fireflies"); only give a name to a new minor character the story really needs.`;
+
 export const GHOSTWRITER_SYSTEM =
   "You are an award-winning professional ghostwriter. You write vivid, original, publish-ready prose that fits the genre and audience, and you keep the reading level steady from the first chapter to the last. Never mention that you are an AI.";
 
@@ -37,10 +42,11 @@ The story (or argument) must build across the chapters: each chapter moves thing
 Every chapter must suit the audience and reading level above.
 
 Also write the STORY BIBLE: the fixed facts every chapter must follow.
-- characters: every important character with ONE fixed full name (and the short name used in the text, in "facts"), role, age, key facts, relationships
+- characters: every important character with ONE fixed name (exactly the name used in the text), role, age, key facts, relationships
 - places: the town / city and the key locations, each with one fixed name
 - facts: the key facts and timeline (what happened before the story, important objects and their names, rules of the world)
 - tone, and pointOfView (e.g. "third person past tense, following Maya")
+${AUTHOR_NAMES_RULE}
 ${readStoryBible(b.storyBible) ? "Keep every name from the existing Story Bible above exactly as it is.\n" : ""}Use the same names in the chapter summaries.
 
 Return ONLY a JSON object in this exact shape:
@@ -57,7 +63,8 @@ ${bookBlock({ ...b, storyBible: null })}
 ${chapters.map((c) => `--- Chapter ${c.number}: ${c.title} ---\n${c.text}`).join("\n\n")}
 
 Rules:
-- One entry per character / place, with the name used in the FIRST chapter it appears in.
+- One entry per character / place, with the name used in the FIRST chapter it appears in — except that a name the author wrote in the idea always wins.
+${AUTHOR_NAMES_RULE}
 - If the chapters use different names for the same person or place (e.g. a different first name for the grandmother, or "Willow Cove" vs "Willow Bay"), keep the first one and write the conflict in that entry's facts / description, e.g. "called 'Clara' by mistake in chapter 5".
 - facts: key facts and timeline. tone and pointOfView as used in the book.
 
@@ -69,7 +76,7 @@ export function newEntitiesPrompt(bible: StoryBible, chapter: { number: number; 
   const known = [...bible.characters.map((c) => c.name), ...bible.places.map((p) => p.name)].join(", ") || "(none)";
   return `Below is Chapter ${chapter.number} ("${chapter.title}") of a book. Already known names: ${known}.
 
-List only NEW named characters and NEW named places that appear in this chapter and are not in the known list (also not a short form of a known name, e.g. "Maggie" for "Margaret Marsh"). Skip unnamed people ("the waiter") and real world-famous places unless they are a setting.
+List only NEW named characters and NEW named places that appear in this chapter and are not in the known list (also not a short or long form of a known name, e.g. "Maggie" for "Margaret Marsh", and not a known character under another name, e.g. a named owl when "Owl" is known). Skip unnamed people ("the waiter") and real world-famous places unless they are a setting.
 Return ONLY JSON: {"characters":[{"name":"","role":"","age":"","facts":"","relationships":""}],"places":[{"name":"","description":""}]} — empty arrays if there is nothing new.
 
 """

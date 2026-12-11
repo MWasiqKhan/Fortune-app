@@ -9,7 +9,7 @@ import { completeJob, failJob, jobFailedError, runJob, startJob } from "../jobs"
 import { AppError } from "../errors";
 import { userMessage } from "../user-errors";
 import { isCompleteChapter, lastSentenceEnd, stripTitleLine, trimRepeatedOpening } from "../chapter-check";
-import { EMPTY_BIBLE, isEmptyBible, mergeNewEntities, readStoryBible, STORY_BIBLE_JSON_SCHEMA, type StoryCharacter, type StoryPlace } from "../story-bible";
+import { EMPTY_BIBLE, enforceAuthorNames, isEmptyBible, mergeNewEntities, readStoryBible, STORY_BIBLE_JSON_SCHEMA, type StoryCharacter, type StoryPlace } from "../story-bible";
 import { saveChapterVersion } from "../chapter-versions";
 import {
   chapterPrompt,
@@ -57,7 +57,7 @@ export async function generateOutline(userId: string, bookId: string, chapterCou
 
       // The Story Bible comes with the outline (no extra cost). If the author already has one, keep
       // every existing entry exactly and only add new names (marked "added by AI").
-      const fresh = readStoryBible(data.storyBible) ?? EMPTY_BIBLE;
+      const fresh = enforceAuthorNames(readStoryBible(data.storyBible) ?? EMPTY_BIBLE, book.idea).bible; // the author's names are final
       const existing = readStoryBible(book.storyBible);
       const storyBible = existing && !isEmptyBible(existing) ? mergeNewEntities(existing, fresh).bible : fresh;
 
@@ -113,7 +113,8 @@ export async function buildStoryBibleFromChapters(userId: string, bookId: string
         temperature: 0.2,
         maxTokens: 8000,
       });
-      const bible = readStoryBible(data);
+      const read = readStoryBible(data);
+      const bible = read && enforceAuthorNames(read, book.idea).bible;
       if (!bible || isEmptyBible(bible)) throw new AIError("Story Bible was empty", "BAD_OUTPUT", provider);
       await db.book.update({ where: { id: bookId }, data: { storyBible: bible } });
       return { result: bible, provider, preview: `${bible.characters.length} characters, ${bible.places.length} places` };
@@ -126,7 +127,7 @@ export async function buildStoryBibleFromChapters(userId: string, bookId: string
  * "added by AI" so the author can review them). Free and best-effort.
  */
 export async function addNewNamesToBible(chapterId: string) {
-  const ch = await db.chapter.findUnique({ where: { id: chapterId }, select: { number: true, title: true, content: true, bookId: true, book: { select: { storyBible: true } } } });
+  const ch = await db.chapter.findUnique({ where: { id: chapterId }, select: { number: true, title: true, content: true, bookId: true, book: { select: { storyBible: true, idea: true } } } });
   const bible = readStoryBible(ch?.book.storyBible);
   if (!ch?.content.trim() || !bible) return; // no Story Bible yet → nothing to keep consistent
   try {
@@ -141,7 +142,9 @@ export async function addNewNamesToBible(chapterId: string) {
       const book = await tx.book.findUniqueOrThrow({ where: { id: ch.bookId }, select: { storyBible: true } });
       const current = readStoryBible(book.storyBible);
       if (!current) return;
-      const { bible: merged, added } = mergeNewEntities(current, data);
+      // A "new" character that is really one the author named (e.g. a second owl next to "Owl") is dropped
+      const found = enforceAuthorNames({ ...EMPTY_BIBLE, characters: data.characters ?? [] }, ch.book.idea).bible.characters;
+      const { bible: merged, added } = mergeNewEntities(current, { characters: found, places: data.places });
       if (added) await tx.book.update({ where: { id: ch.bookId }, data: { storyBible: merged } });
     });
   } catch (e) {

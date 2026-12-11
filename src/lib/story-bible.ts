@@ -122,3 +122,79 @@ export const STORY_BIBLE_JSON_SCHEMA = {
   },
   required: ["characters", "places", "facts", "tone", "pointOfView"],
 };
+
+/* --------------------------- The author's own names --------------------------- */
+
+// Capitalised words that are not names (sentence starters, pronouns, labels authors often write).
+const NOT_NAMES = new Set(
+  "a an the and but or so if when then one once he she it they we i you his her its their our my your this that these those there here who what where why how message ends end begins start note tone theme moral style chapter book story genre gentle cozy funny".split(" "),
+);
+
+/**
+ * Names the author wrote in the idea ("Pip", "Owl", "Bodkin", "Bramble Wood"): capitalised words
+ * used in the middle of a sentence at least once. These are FINAL — the AI must use them exactly.
+ */
+export function authorNames(idea: string): string[] {
+  const found = new Map<string, string>();
+  for (const sentence of idea.split(/(?<=[.!?:;])\s+|\n+/)) {
+    const words = sentence.split(/\s+/);
+    for (let i = 1; i < words.length; i++) {
+      const w = words[i].replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").replace(/['’]s$/u, "");
+      if (!/^\p{Lu}\p{Ll}+$/u.test(w) || NOT_NAMES.has(w.toLowerCase())) continue;
+      // Join "Bramble Wood"-style two-word names
+      const next = words[i + 1]?.replace(/[^\p{L}]+$/gu, "");
+      const full = next && /^\p{Lu}\p{Ll}+$/u.test(next) && !NOT_NAMES.has(next.toLowerCase()) && !/[,.;:!?]$/.test(words[i]) ? `${w} ${next}` : w;
+      found.set(full.toLowerCase(), full);
+      if (full !== w) i++;
+    }
+  }
+  return [...found.values()];
+}
+
+/** The author's name this AI name stands for: "Pipwick Thistledown" → "Pip", "Bodkin Grumblepaws" → "Bodkin". */
+function authorNameFor(name: string, names: string[]): string | undefined {
+  const words = name.split(/\s+/).map((w) => w.toLowerCase());
+  return (
+    names.find((n) => n.toLowerCase() === name.toLowerCase()) ??
+    names.find((n) => !n.includes(" ") && words.includes(n.toLowerCase())) ??
+    names.find((n) => !n.includes(" ") && n.length >= 3 && words[0].startsWith(n.toLowerCase()))
+  );
+}
+
+const joinText = (a: string, b: string, max: number) => [a, b].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join("; ").slice(0, max);
+
+/**
+ * Make the Story Bible use the author's names exactly, and never keep two characters for one the
+ * author named: "Pipwick Thistledown" → "Pip"; "Orla Nightwing — wise owl" next to "Owl" → merged into "Owl".
+ * `renamed` lists every change (old → new), e.g. to fix the same names in written chapters.
+ */
+export function enforceAuthorNames(bible: StoryBible, idea: string): { bible: StoryBible; renamed: { from: string; to: string }[] } {
+  const names = authorNames(idea);
+  if (names.length === 0) return { bible, renamed: [] };
+  const inIdea = (s: string) => new RegExp(`(^|[^\\p{L}])${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(idea);
+  const renamed: { from: string; to: string }[] = [];
+  const out: StoryCharacter[] = [];
+  const merge = (into: StoryCharacter, c: StoryCharacter) => {
+    into.role = joinText(into.role, c.role, 200);
+    into.age ||= c.age;
+    into.facts = joinText(into.facts, c.facts, 1000);
+    into.relationships = joinText(into.relationships, c.relationships, 600);
+  };
+  // Characters the author named first, so look-alikes merge into them
+  const named = (c: StoryCharacter) => inIdea(c.name) || Boolean(authorNameFor(c.name, names));
+  const sorted = [...bible.characters].sort((a, b) => Number(!named(a)) - Number(!named(b)));
+  for (const c of sorted) {
+    // A name written in the idea exactly as it is ("Maya Lopez") is the author's — keep it
+    let name = inIdea(c.name) ? c.name : (authorNameFor(c.name, names) ?? c.name);
+    // An invented name for a character the author already named by its kind ("Owl"): the role says "owl"
+    if (name === c.name && !inIdea(c.name)) {
+      const kind = names.find((n) => !n.includes(" ") && new RegExp(`\\b${n.toLowerCase()}\\b`).test(c.role) && !c.role.includes(n));
+      if (kind) name = kind;
+    }
+    if (name !== c.name) renamed.push({ from: c.name, to: name });
+    const same = out.find((o) => key(o.name) === key(name));
+    if (same) merge(same, c);
+    else out.push({ ...c, name });
+  }
+  return { bible: { ...bible, characters: out }, renamed };
+}
