@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
@@ -19,7 +18,6 @@ export default async function ManuscriptPage({ params }: PageProps<"/books/[id]/
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
         <h1 className="h1 mt-2">Manuscript & format</h1>
         <p className="muted">
           A manuscript is your chapters plus the pages around them (title page, copyright, dedication, about the author) in the size and font of a real

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
@@ -24,7 +23,6 @@ export default async function CoverPage({ params }: PageProps<"/books/[id]/cover
   return (
     <div className="space-y-6">
       <div>
-        <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
         <h1 className="h1 mt-2">Cover studio</h1>
         <p className="muted">Pick artwork (AI or your own picture), add your title and name, then save. Used for the ebook, the paperback and the audiobook.</p>
       </div>

@@ -40,7 +40,6 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="h1">Marketing kit</h1>

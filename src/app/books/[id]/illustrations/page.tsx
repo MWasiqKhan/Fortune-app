@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
@@ -39,7 +38,6 @@ export default async function IllustrationsPage({ params }: PageProps<"/books/[i
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
         <h1 className="h1 mt-2">Illustrations</h1>
         <p className="muted">
           Pick one art style, give your main characters a fixed look, then make one picture per chapter. Characters look the same in every picture

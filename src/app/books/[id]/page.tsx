@@ -91,7 +91,6 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/books" className="text-sm text-ink-soft hover:underline">← My books</Link>
         <h1 className="h1 mt-2">{book.title}</h1>
         <p className="muted">
           {book.genre} · for {audienceLabel(book.audience)}

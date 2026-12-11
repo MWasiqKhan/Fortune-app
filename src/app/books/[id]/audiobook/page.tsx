@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
@@ -39,7 +38,6 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <Link href={`/books/${book.id}`} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
         <h1 className="h1 mt-2">Audiobook</h1>
         <p className="muted">
           An AI narrator reads each chapter and you get one MP3 per chapter. {CREDIT_COSTS["audiobook.per1000Chars"]} credits per 1,000 characters (at

@@ -71,7 +71,6 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <Link href={base} className="text-sm text-ink-soft hover:underline">← {book.title}</Link>
         <h1 className="h1 mt-2">Publish your book</h1>
         <p className="muted">We build the exact files Amazon KDP (and other stores) ask for. Then you upload them yourself — it takes about 20 minutes.</p>
       </div>

@@ -19,7 +19,7 @@ export default async function ChapterPage({ params }: PageProps<"/books/[id]/cha
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <Link href={`/books/${id}`} className="text-ink-soft hover:underline">← {chapter.book.title}</Link>
+        <span />
         <div className="flex gap-2">
           {chapter.content.trim() && <Link href={`/editing?chapter=${chapter.id}`} className="btn-outline py-1.5">🔍 Edit with AI</Link>}
           {prev && <Link href={`/books/${id}/chapters/${prev.id}`} className="btn-outline py-1.5">← {isPictureBook(chapter.book) ? "Page" : "Ch."} {prev.number}</Link>}
