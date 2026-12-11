@@ -30,8 +30,8 @@ export function BookCover({
     <div
       role="img"
       aria-label={`Cover of ${title}`}
-      style={{ ...style, background: colourFor(id) }}
-      className={`relative flex shrink-0 flex-col justify-between overflow-hidden p-[9%] text-on-ink ${className}`}
+      style={{ ...style, background: colourFor(id), padding: Math.round(width * 0.09) }}
+      className={`relative flex shrink-0 flex-col justify-between overflow-hidden text-on-ink ${className}`}
     >
       <span aria-hidden className="absolute inset-y-0 left-[6%] w-px bg-white/15" />
       <span className={`line-clamp-4 font-serif leading-tight font-semibold ${small ? "text-[11px]" : width < 150 ? "text-[15px]" : "text-[20px]"}`}>{title}</span>

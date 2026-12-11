@@ -91,35 +91,38 @@
   --shadow-pop: var(--shadow-pop);
 }
 
-html {
-  -webkit-text-size-adjust: 100%;
-}
+/* Base element styles (in the base layer, so utility classes can override them) */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
 
-body {
-  background: var(--paper);
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.55;
-}
+  body {
+    background: var(--paper);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+  }
 
-h1,
-h2,
-h3 {
-  font-family: var(--font-display);
-  font-weight: 600;
-  color: var(--ink);
-  font-optical-sizing: auto;
-}
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--ink);
+    font-optical-sizing: auto;
+  }
 
-a {
-  text-underline-offset: 3px;
-}
+  a {
+    text-underline-offset: 3px;
+  }
 
-/* Visible focus for keyboard users everywhere */
-:focus-visible {
-  outline: 2px solid var(--gold-strong);
-  outline-offset: 2px;
+  /* Visible focus for keyboard users everywhere */
+  :focus-visible {
+    outline: 2px solid var(--gold-strong);
+    outline-offset: 2px;
+  }
 }
 
 /* ---------- Surfaces ---------- */
