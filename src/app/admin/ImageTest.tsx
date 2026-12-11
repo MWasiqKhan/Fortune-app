@@ -14,7 +14,7 @@ export function ImageProviderTest() {
     <div className="card space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-serif text-lg font-bold">🖼️ Image provider test</h2>
+          <h2 className="font-serif text-lg font-bold">Image provider test</h2>
           <p className="muted">One small real image per provider with the live settings (costs about one low-quality image). Shows the raw answer.</p>
         </div>
         <button
@@ -42,7 +42,7 @@ export function ImageProviderTest() {
           {result.probes.map((p) => (
             <div key={p.provider} className={`rounded-lg border p-3 text-sm ${p.ok ? "border-success/40 bg-success-bg" : "border-danger/40 bg-danger-bg"}`}>
               <p className="font-semibold">
-                {p.ok ? "✅" : "❌"} {p.provider} · model <code>{p.model || "—"}</code> · HTTP {p.status ?? "—"} · {p.seconds}s
+                <span className={p.ok ? "badge-success" : "badge-danger"}>{p.ok ? "OK" : "Failed"}</span> {p.provider} · model <code>{p.model || "—"}</code> · HTTP {p.status ?? "—"} · {p.seconds}s
               </p>
               <p className="text-xs text-ink-soft">{p.endpoint}</p>
               <pre className="mt-2 max-h-64 overflow-auto text-xs whitespace-pre-wrap break-words">{p.raw}</pre>

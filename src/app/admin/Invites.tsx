@@ -78,7 +78,7 @@ export function CopyLink({ code }: { code: string }) {
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {done ? "Copied ✓" : "Copy signup link"}
+      {done ? "Copied" : "Copy signup link"}
     </button>
   );
 }

@@ -12,7 +12,7 @@ function Block({ title, copy, children }: { title: string; copy: string; childre
   return (
     <section className="card">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="font-serif text-lg font-bold">{title}</h2>
+        <h2 className="font-serif text-[20px] font-semibold">{title}</h2>
         <CopyButton text={copy} />
       </div>
       {children}
@@ -39,7 +39,7 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
   const needsLink = Boolean(kit) && !book.bookLink && JSON.stringify(kit).includes(LINK_PLACEHOLDER);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="h1">Marketing kit</h1>
@@ -48,9 +48,9 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
         <GenerateKitButton bookId={book.id} cost={CREDIT_COSTS["marketing.kit"]} again={Boolean(kit)} />
       </div>
 
-      <section className={`card space-y-2 ${needsLink ? "border-gold bg-gold-soft" : ""}`}>
-        <h2 className="font-semibold">🔗 Your book link</h2>
-        <p className="text-sm text-ink-soft">
+      <section className={`card space-y-3 ${needsLink ? "border-gold-soft-border bg-gold-soft" : ""}`}>
+        <h2 className="font-serif text-[20px] font-semibold">Your book link</h2>
+        <p className="muted">
           {needsLink ? (
             <>
               <b>Add your book link to fill this in.</b> Posts, ads and emails show <code>{LINK_PLACEHOLDER}</code> where your link (e.g. your Amazon page) goes.
@@ -61,9 +61,9 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
         </p>
         <BookLinkForm bookId={book.id} initial={book.bookLink} />
         {!found.authorName && (
-          <p className="text-xs text-ink-soft">
+          <p className="meta">
             Tip: add the author name on the{" "}
-            <Link href={`/books/${book.id}/manuscript`} className="underline">
+            <Link href={`/books/${book.id}/manuscript`} className="link">
               Manuscript page
             </Link>{" "}
             before generating, so the emails are signed with it.
@@ -72,7 +72,7 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
       </section>
 
       {!kit ? (
-        <div className="card py-10 text-center muted">
+        <div className="card py-10 text-center text-[15px] text-text-muted">
           You&apos;ll get: back-cover blurb · Amazon description · 7 KDP keywords · categories · subtitle ideas · 5 social posts · ad copy · 3-email
           launch sequence.
           {book._count.chapters === 0 && (
@@ -85,30 +85,30 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
       ) : (
         <>
           <Block title="Back-cover blurb" copy={plain(kit.blurb)}>
-            <p className="prose-book">{plain(kit.blurb)}</p>
+            <p className="font-serif text-[17px] leading-[1.7] whitespace-pre-wrap text-text">{plain(kit.blurb)}</p>
           </Block>
           <Block title="Amazon description (HTML)" copy={html(kit.amazonDescription)}>
-            <pre className="overflow-x-auto rounded-lg bg-paper p-3 text-sm whitespace-pre-wrap">{html(kit.amazonDescription)}</pre>
+            <pre className="overflow-x-auto rounded-[10px] bg-surface-soft p-3 text-[13px] whitespace-pre-wrap">{html(kit.amazonDescription)}</pre>
           </Block>
           <Block title="7 KDP keywords" copy={kit.keywords.map(plain).join("\n")}>
             <ol className="flex flex-wrap gap-2">
               {kit.keywords.map((k, i) => (
-                <li key={i} className="badge bg-gold-soft px-3 py-1 text-sm text-ink">{plain(k)}</li>
+                <li key={i} className="rounded-full border border-border bg-surface-soft px-3 py-1 text-[14px] text-ink">{plain(k)}</li>
               ))}
             </ol>
           </Block>
           {kit.categories && kit.categories.length > 0 && (
             <Block title="Amazon categories" copy={kit.categories.join("\n")}>
-              <ul className="space-y-1 text-sm">
-                {kit.categories.map((c, i) => <li key={i}>📂 {c}</li>)}
+              <ul className="space-y-1.5 text-[14px]">
+                {kit.categories.map((c, i) => <li key={i} className="rounded-[10px] bg-surface-soft px-3 py-2">{c}</li>)}
               </ul>
             </Block>
           )}
           {kit.subtitles && kit.subtitles.length > 0 && (
             <Block title="Subtitle ideas" copy={kit.subtitles.map(plain).join("\n")}>
-              <ul className="space-y-2 text-sm">
+              <ul className="divide-y divide-border text-[14px]">
                 {kit.subtitles.map((s, i) => (
-                  <li key={i} className="flex items-center justify-between gap-2">
+                  <li key={i} className="flex flex-wrap items-center justify-between gap-2 py-2">
                     <span>{plain(s)}</span>
                     <UseSubtitleButton bookId={book.id} subtitle={plain(s)} current={book.subtitle === plain(s)} />
                   </li>
@@ -117,22 +117,24 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
             </Block>
           )}
           <Block title="Social posts" copy={kit.socialPosts.map((p) => `[${p.platform}]\n${plain(p.text)}`).join("\n\n")}>
-            <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               {kit.socialPosts.map((p, i) => (
-                <div key={i} className="rounded-lg bg-paper p-3">
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="text-xs font-bold text-gold-text uppercase">{p.platform}</span>
+                <div key={i} className="flex flex-col rounded-[14px] border border-border p-4">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="eyebrow">{p.platform}</span>
                     <CopyButton text={plain(p.text)} small />
                   </div>
-                  <p className="text-sm whitespace-pre-wrap">{plain(p.text)}</p>
+                  <p className="text-[14px] whitespace-pre-wrap text-text">{plain(p.text)}</p>
                 </div>
               ))}
             </div>
           </Block>
           <Block title="Ad copy" copy={`${plain(kit.adCopy.headline)}\n\n${plain(kit.adCopy.primaryText)}\n\n[${plain(kit.adCopy.callToAction)}]`}>
-            <p className="font-bold">{plain(kit.adCopy.headline)}</p>
-            <p className="mt-2 text-sm whitespace-pre-wrap">{plain(kit.adCopy.primaryText)}</p>
-            <span className="badge mt-3 bg-ink px-3 py-1 text-white">{plain(kit.adCopy.callToAction)}</span>
+            <div className="rounded-[14px] border border-border p-4">
+              <p className="text-[16px] font-semibold text-ink">{plain(kit.adCopy.headline)}</p>
+              <p className="mt-2 text-[14px] whitespace-pre-wrap text-text">{plain(kit.adCopy.primaryText)}</p>
+              <span className="mt-3 inline-flex min-h-9 items-center rounded-[10px] bg-ink px-4 text-[13px] font-semibold text-white">{plain(kit.adCopy.callToAction)}</span>
+            </div>
           </Block>
           <Block
             title="Launch email sequence"
@@ -140,11 +142,11 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
           >
             <div className="space-y-3">
               {kit.emailSequence.map((e, i) => (
-                <details key={i} className="rounded-lg bg-paper p-3" open={i === 0}>
-                  <summary className="cursor-pointer text-sm font-semibold">
+                <details key={i} className="rounded-[12px] border border-border p-3" open={i === 0}>
+                  <summary className="min-h-8 cursor-pointer text-[14px] font-semibold text-ink">
                     Email {i + 1}: {plain(e.subject)}
                   </summary>
-                  <p className="mt-2 text-sm whitespace-pre-wrap">{plain(e.body)}</p>
+                  <p className="mt-2 text-[14px] whitespace-pre-wrap text-text">{plain(e.body)}</p>
                 </details>
               ))}
             </div>

@@ -12,7 +12,7 @@ export function BuildFilesButton({ bookId, cost, disabled, again }: { bookId: st
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
       <button
-        className={again ? "btn-outline" : "btn-gold"}
+        className={again ? "btn-secondary" : "btn-primary"}
         disabled={disabled || loading}
         onClick={async () => {
           setLoading(true);
@@ -27,7 +27,7 @@ export function BuildFilesButton({ bookId, cost, disabled, again }: { bookId: st
           }
         }}
       >
-        {loading ? "Building your files…" : `${again ? "↻ Rebuild files" : "📦 Build publishing files"} · ${cost} credits`}
+        {loading ? "Building your files…" : `${again ? "Rebuild files" : "Build publishing files"} · ${cost} credits`}
       </button>
       <ErrorNote message={error} compact />
     </div>

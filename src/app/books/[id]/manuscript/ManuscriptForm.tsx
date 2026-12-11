@@ -128,14 +128,14 @@ export function ManuscriptForm(props: {
           (traditional for printed books)
         </label>
         <p className={`rounded-lg p-3 text-sm ${pages < 24 ? "bg-danger-bg text-danger" : "bg-paper"}`}>
-          📏 Estimated paperback length: <b>≈ {pages} pages</b>.
+          Estimated paperback length: <b>≈ {pages} pages</b>.
           {pages < 24 && " Amazon KDP paperbacks need at least 24 pages — write more chapters or choose a smaller size / bigger font. (Ebooks have no minimum.)"}
         </p>
       </section>
 
       <div className="sticky bottom-3 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-sm backdrop-blur">
         <ErrorNote message={error} compact />
-        {saved && <span className="text-sm text-success">Saved ✓</span>}
+        {saved && <span className="text-sm text-success">Saved</span>}
         {saved && <Link href={`/books/${props.bookId}/cover`} className="btn-outline">Next: Cover →</Link>}
         <button className="btn-primary" onClick={save} disabled={saving || !authorName.trim()}>
           {saving ? "Saving…" : "Save manuscript (free)"}

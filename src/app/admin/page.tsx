@@ -255,7 +255,7 @@ async function ContentCheck() {
             <tr><th className="p-3">Book</th><th className="p-3">Chapter</th><th className="p-3">Owner</th><th className="p-3">Ends with</th></tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {bad.length === 0 && <tr><td className="p-4 muted" colSpan={4}>All chapters end with a complete sentence ✓</td></tr>}
+            {bad.length === 0 && <tr><td className="p-4 muted" colSpan={4}>All chapters end with a complete sentence</td></tr>}
             {bad.map((c) => (
               <tr key={c.id}>
                 <td className="p-3">{c.book.title}</td>

@@ -84,7 +84,7 @@ export function WriteAllChapters({
 
   if (chapters.length === 0 && queue.length === 0) return null;
   const started = Object.keys(status).length > 0;
-  const icon: Record<Status, string> = { waiting: "⏳ waiting", writing: "✍ writing…", done: "✓ done", failed: "✗ failed", skipped: "— stopped" };
+  const icon: Record<Status, string> = { waiting: "Waiting", writing: "Writing…", done: "Done", failed: "Failed", skipped: "Stopped" };
 
   return (
     <div className="mt-4 rounded-xl border border-gold/40 bg-gold-soft/30 p-3">
@@ -94,7 +94,7 @@ export function WriteAllChapters({
           {running || chapters.length === 0 ? <b>Writing all {unit.many}</b> : <><b>{chapters.length}</b> {chapters.length === 1 ? unit.one : unit.many} not written yet · {total} credits in total</>}
         </p>
         {chapters.length === 0 && !running ? (
-          <span className="text-sm text-success">All {unit.many} written ✓</span>
+          <span className="text-sm text-success">All {unit.many} written</span>
         ) : running ? (
           <button
             className="btn-danger py-1.5"
@@ -108,7 +108,7 @@ export function WriteAllChapters({
           </button>
         ) : (
           <button className="btn-gold py-1.5" onClick={run}>
-            ✨ Write all {unit.many} · {total} cr
+            Write all {unit.many} · {total} cr
           </button>
         )}
       </div>

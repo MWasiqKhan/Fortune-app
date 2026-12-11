@@ -13,15 +13,16 @@ import { quickContinuityCheck } from "@/lib/services/continuity";
 import { personalize, withLink } from "@/lib/marketing-text";
 import { CopyButton } from "../marketing/MarketingClient";
 import { BuildFilesButton } from "./BuildFilesButton";
+import { AlertTriangle, BookCopy, BookOpen, CheckCircle2, ImageIcon, Smartphone, XCircle } from "lucide-react";
 
 type FileMeta = { pageCount?: number; trimLabel?: string; coverWidthIn?: number; coverHeightIn?: number; spineIn?: number; fingerprint?: string };
 
 function Row({ label, value, copy = true }: { label: string; value: string; copy?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-line py-2 last:border-0">
+    <div className="flex items-start justify-between gap-3 border-b border-border py-3 last:border-0">
       <div className="min-w-0">
-        <p className="text-xs font-semibold text-ink-soft">{label}</p>
-        <p className="text-sm break-words whitespace-pre-wrap">{value || <span className="text-ink-soft">—</span>}</p>
+        <p className="text-[12px] font-semibold tracking-[0.06em] text-text-muted uppercase">{label}</p>
+        <p className="mt-0.5 text-[14px] break-words whitespace-pre-wrap text-text">{value || <span className="text-text-muted">—</span>}</p>
       </div>
       {copy && value && <CopyButton text={value} small />}
     </div>
@@ -71,28 +72,42 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="h1 mt-2">Publish your book</h1>
+        <h1 className="h1">Publish your book</h1>
         <p className="muted">We build the exact files Amazon KDP (and other stores) ask for. Then you upload them yourself — it takes about 20 minutes.</p>
       </div>
 
       <section className="card">
-        <h2 className="font-serif text-lg font-bold">1. Check</h2>
-        <ul className="mt-3 space-y-2 text-sm">
-          {checks.map((c) => (
-            <li key={c.text} className="flex items-center justify-between gap-3">
-              <span>
-                {c.ok && !c.warn ? "✅" : c.ok || c.soft ? "⚠️" : "❌"} {c.text}
-              </span>
-              {(!c.ok || c.warn) && <Link href={c.fix} className="text-xs font-semibold underline">Fix</Link>}
-            </li>
-          ))}
+        <h2 className="h2">1. Check</h2>
+        <ul className="mt-3 divide-y divide-border">
+          {checks.map((c) => {
+            const state = c.ok && !c.warn ? "ok" : c.ok || c.soft ? "warn" : "bad";
+            const Icon = state === "ok" ? CheckCircle2 : state === "warn" ? AlertTriangle : XCircle;
+            return (
+              <li key={c.text} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="flex items-start gap-2.5 text-[14px] text-text">
+                  <Icon
+                    size={18}
+                    strokeWidth={1.8}
+                    className={`mt-0.5 shrink-0 ${state === "ok" ? "text-success" : state === "warn" ? "text-warning" : "text-danger"}`}
+                    aria-label={state === "ok" ? "Done" : state === "warn" ? "Check" : "Needs fixing"}
+                  />
+                  {c.text}
+                </span>
+                {(!c.ok || c.warn) && (
+                  <Link href={c.fix} className="btn-secondary btn-sm">
+                    Fix
+                  </Link>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
       <section className="card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif text-lg font-bold">2. Build the files</h2>
+            <h2 className="h2">2. Build the files</h2>
             <p className="muted">
               Ebook (EPUB) + paperback interior PDF + paperback cover PDF · {CREDIT_COSTS["publishing.epubPdf"]} credits. Build again after any change.
             </p>
@@ -101,14 +116,14 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
         </div>
 
         {bad.length > 0 && (
-          <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
-            Finish {bad.length === 1 ? "the chapter" : `the ${bad.length} chapters`} marked ❌ above before building — a chapter that stops mid-sentence would go into
+          <p className="rounded-[10px] bg-danger-bg p-3 text-[14px] text-danger">
+            Finish {bad.length === 1 ? "the chapter" : `the ${bad.length} chapters`} marked in red above before building — a chapter that stops mid-sentence would go into
             your ebook and paperback.
           </p>
         )}
         {continuity.length > 0 && (
-          <div className="rounded-lg border border-gold bg-gold-soft p-3 text-sm">
-            <p className="font-semibold">⚠️ Possible continuity problems ({continuity.length}) — please check before you publish:</p>
+          <div className="rounded-[12px] border border-gold-soft-border bg-warning-bg p-4 text-[14px] text-warning">
+            <p className="font-semibold">Possible continuity problems ({continuity.length}) — please check before you publish:</p>
             <ul className="mt-2 space-y-1">
               {continuity.slice(0, 12).map((it, i) => (
                 <li key={i}>
@@ -116,58 +131,70 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-ink-soft">
+            <p className="meta mt-2">
               This quick check only compares names and places with your Story Bible. For a full check use{" "}
               <Link href={base} className="underline">Check continuity</Link> on the book page.
             </p>
           </div>
         )}
         {outOfDate && (
-          <p className="rounded-lg border border-danger/40 bg-danger-bg p-3 text-sm font-semibold text-danger">
-            ⚠️ Your files are out of date — a chapter, the cover or the book details changed after they were built. Rebuild before uploading to KDP.
+          <p className="rounded-[10px] border border-danger/30 bg-danger-bg p-3 text-[14px] font-semibold text-danger">
+            Your files are out of date — a chapter, the cover or the book details changed after they were built. Rebuild before uploading to KDP.
           </p>
         )}
         {epub && interior && coverPdf && (
           <>
-            <p className="text-xs text-ink-soft">
+            <p className="meta">
               Built {fmtDate(epub.createdAt)} · {meta.pageCount} pages · {meta.trimLabel ?? TRIM_SIZES[settings.trimSize].label}
             </p>
             {meta.pageCount !== undefined && meta.pageCount < KDP_MIN_PAGES && (
-              <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
+              <p className="rounded-[10px] bg-danger-bg p-3 text-[14px] text-danger">
                 Your paperback has only {meta.pageCount} pages — Amazon needs at least {KDP_MIN_PAGES}. The ebook is fine.
               </p>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-line p-4">
-                <p className="font-semibold">📱 Ebook (Kindle, Apple, Kobo, Google)</p>
-                <p className="text-xs text-ink-soft">EPUB file — upload as the &quot;manuscript&quot; for a Kindle eBook.</p>
+              <div className="flex flex-col rounded-[14px] border border-border p-4">
+                <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-active text-ink">
+                  <Smartphone size={20} strokeWidth={1.8} aria-hidden />
+                </span>
+                <p className="mt-3 text-[15px] font-semibold text-ink">Ebook (Kindle, Apple, Kobo, Google)</p>
+                <p className="meta">EPUB file — upload as the &quot;manuscript&quot; for a Kindle eBook.</p>
                 <a href={fileUrl(epub.id, true)} className="btn-primary mt-3 w-full">Download EPUB</a>
               </div>
-              <div className="rounded-xl border border-line p-4">
-                <p className="font-semibold">📖 Paperback interior</p>
-                <p className="text-xs text-ink-soft">Print-ready PDF, fonts embedded, no bleed.</p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <a href={fileUrl(interior.id)} target="_blank" rel="noreferrer" className="btn-outline">Preview</a>
+              <div className="flex flex-col rounded-[14px] border border-border p-4">
+                <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-active text-ink">
+                  <BookOpen size={20} strokeWidth={1.8} aria-hidden />
+                </span>
+                <p className="mt-3 text-[15px] font-semibold text-ink">Paperback interior</p>
+                <p className="meta">Print-ready PDF, fonts embedded, no bleed.</p>
+                <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
+                  <a href={fileUrl(interior.id)} target="_blank" rel="noreferrer" className="btn-secondary">Preview</a>
                   <a href={fileUrl(interior.id, true)} className="btn-primary">Download</a>
                 </div>
               </div>
-              <div className="rounded-xl border border-line p-4">
-                <p className="font-semibold">🎨 Paperback cover (full wrap)</p>
-                <p className="text-xs text-ink-soft">
+              <div className="flex flex-col rounded-[14px] border border-border p-4">
+                <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-active text-ink">
+                  <BookCopy size={20} strokeWidth={1.8} aria-hidden />
+                </span>
+                <p className="mt-3 text-[15px] font-semibold text-ink">Paperback cover (full wrap)</p>
+                <p className="meta">
                   Back + spine + front, {meta.coverWidthIn?.toFixed(3)}&quot; × {meta.coverHeightIn?.toFixed(3)}&quot; incl. bleed, spine {meta.spineIn?.toFixed(3)}&quot;.
                 </p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <a href={fileUrl(coverPdf.id)} target="_blank" rel="noreferrer" className="btn-outline">Preview</a>
+                <div className="mt-auto grid grid-cols-2 gap-2 pt-3">
+                  <a href={fileUrl(coverPdf.id)} target="_blank" rel="noreferrer" className="btn-secondary">Preview</a>
                   <a href={fileUrl(coverPdf.id, true)} className="btn-primary">Download</a>
                 </div>
               </div>
-              <div className="rounded-xl border border-line p-4">
-                <p className="font-semibold">🖼️ Ebook cover (JPG)</p>
-                <p className="text-xs text-ink-soft">1600 × 2560 px — upload as the Kindle eBook cover.</p>
+              <div className="flex flex-col rounded-[14px] border border-border p-4">
+                <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-active text-ink">
+                  <ImageIcon size={20} strokeWidth={1.8} aria-hidden />
+                </span>
+                <p className="mt-3 text-[15px] font-semibold text-ink">Ebook cover (JPG)</p>
+                <p className="meta">1600 × 2560 px — upload as the Kindle eBook cover.</p>
                 {book.coverFileId ? (
                   <a href={fileUrl(book.coverFileId, true)} className="btn-primary mt-3 w-full">Download cover</a>
                 ) : (
-                  <Link href={`${base}/cover`} className="btn-outline mt-3 w-full">Make a cover first</Link>
+                  <Link href={`${base}/cover`} className="btn-secondary mt-3 w-full">Make a cover first</Link>
                 )}
               </div>
             </div>
@@ -176,7 +203,8 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
       </section>
 
       <section className="card">
-        <h2 className="font-serif text-lg font-bold">3. Book details for Amazon (copy & paste)</h2>
+        <h2 className="h2">3. Book details for Amazon</h2>
+        <p className="muted">Copy each field into KDP.</p>
         <div className="mt-2">
           <Row label="Title" value={book.title} />
           <Row label="Subtitle" value={book.subtitle} />
@@ -189,16 +217,16 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           <Row label="Suggested ebook price" value="$2.99 – $9.99 (Amazon pays 70% royalty in this range)" copy={false} />
         </div>
         {!kit && (
-          <Link href={`${base}/marketing`} className="btn-outline mt-3">Generate the marketing kit for description & keywords</Link>
+          <Link href={`${base}/marketing`} className="btn-secondary mt-3">Generate the marketing kit for description & keywords</Link>
         )}
       </section>
 
-      <section className="card space-y-4 text-sm">
-        <h2 className="font-serif text-lg font-bold">4. Upload to Amazon KDP — step by step</h2>
+      <section className="card kdp-guide space-y-5 text-[14px]">
+        <h2 className="h2">4. Upload to Amazon KDP — step by step</h2>
         <div>
-          <p className="font-semibold">Kindle eBook</p>
-          <ol className="mt-1 list-decimal space-y-1 pl-5">
-            <li>Go to <a href="https://kdp.amazon.com" target="_blank" rel="noreferrer" className="underline">kdp.amazon.com</a> and sign in (or create a free account; add your tax and bank details once).</li>
+          <h3 className="font-serif text-[18px] font-semibold">Kindle eBook</h3>
+          <ol className="mt-2 space-y-2 [counter-reset:step] [&>li]:relative [&>li]:pl-9 [&>li]:[counter-increment:step] [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:left-0 [&>li]:before:grid [&>li]:before:h-6 [&>li]:before:w-6 [&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-ink [&>li]:before:text-[12px] [&>li]:before:font-semibold [&>li]:before:text-white [&>li]:before:content-[counter(step)]">
+            <li>Go to <a href="https://kdp.amazon.com" target="_blank" rel="noreferrer" className="link">kdp.amazon.com</a> and sign in (or create a free account; add your tax and bank details once).</li>
             <li>Click <b>+ Create</b> → <b>Kindle eBook</b>.</li>
             <li><b>Details:</b> paste the title, subtitle, author, description, 7 keywords and pick categories from section 3.</li>
             <li><b>Content:</b> upload the <b>EPUB</b> as the manuscript and the <b>cover JPG</b> as the cover. Use the Kindle previewer to check it.</li>
@@ -209,8 +237,8 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           </ol>
         </div>
         <div>
-          <p className="font-semibold">Paperback</p>
-          <ol className="mt-1 list-decimal space-y-1 pl-5">
+          <h3 className="font-serif text-[18px] font-semibold">Paperback</h3>
+          <ol className="mt-2 space-y-2 [counter-reset:step] [&>li]:relative [&>li]:pl-9 [&>li]:[counter-increment:step] [&>li]:before:absolute [&>li]:before:top-0 [&>li]:before:left-0 [&>li]:before:grid [&>li]:before:h-6 [&>li]:before:w-6 [&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-ink [&>li]:before:text-[12px] [&>li]:before:font-semibold [&>li]:before:text-white [&>li]:before:content-[counter(step)]">
             <li>On your KDP Bookshelf, next to the ebook click <b>+ Create paperback</b> (details are copied over).</li>
             <li>ISBN: choose <b>Get a free KDP ISBN</b> (or enter your own).</li>
             <li>Print options: <b>{TRIM_SIZES[settings.trimSize].label}</b>, <b>white paper</b>, <b>no bleed</b>, cover finish of your choice.</li>
@@ -220,8 +248,8 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           </ol>
         </div>
         <div>
-          <p className="font-semibold">Other stores (optional, more readers)</p>
-          <ul className="mt-1 list-disc space-y-1 pl-5">
+          <h3 className="font-serif text-[18px] font-semibold">Other stores (optional, more readers)</h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-gold-strong">
             <li><b>Draft2Digital</b> — one upload of the EPUB reaches Apple Books, Kobo, Barnes & Noble and libraries.</li>
             <li><b>Google Play Books Partner Center</b> — upload the EPUB directly.</li>
             <li>If you join <b>KDP Select</b> (Kindle Unlimited), the ebook must be exclusive to Amazon for 90 days, so skip the other stores during that time.</li>

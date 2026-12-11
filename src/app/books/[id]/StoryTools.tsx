@@ -58,7 +58,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
       await api(`/api/books/${props.bookId}`, { storyBible: clean }, "PATCH");
       setBible(clean);
       setSavedJson(JSON.stringify(clean));
-      setMsg("Saved ✓ — new chapters will use these names.");
+      setMsg("Saved — new chapters will use these names.");
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -75,7 +75,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
       const { storyBible } = await api<{ storyBible: StoryBible }>(`/api/books/${props.bookId}/story-bible`);
       setBible(storyBible);
       setSavedJson(JSON.stringify(storyBible));
-      setMsg("Story Bible built ✓ — please check the names.");
+      setMsg("Story Bible built — please check the names.");
       router.refresh();
     } catch (e) {
       setError((e as Error).message);

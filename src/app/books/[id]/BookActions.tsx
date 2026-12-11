@@ -96,7 +96,7 @@ export function BookBasicsForm(props: {
     setMsg("");
     try {
       await api(`/api/books/${props.bookId}`, { ...(audience ? { audience } : {}), audienceNote: note, chapterLength: length }, "PATCH");
-      setMsg("Saved ✓");
+      setMsg("Saved");
       router.refresh();
     } catch (e) {
       setMsg((e as Error).message);

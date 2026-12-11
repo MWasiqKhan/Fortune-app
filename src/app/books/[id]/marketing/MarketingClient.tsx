@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api } from "@/lib/client";
@@ -12,7 +13,7 @@ export function GenerateKitButton({ bookId, cost, again }: { bookId: string; cos
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
       <button
-        className={again ? "btn-outline" : "btn-gold"}
+        className={again ? "btn-secondary" : "btn-primary"}
         disabled={loading}
         onClick={async () => {
           setLoading(true);
@@ -27,7 +28,7 @@ export function GenerateKitButton({ bookId, cost, again }: { bookId: string; cos
           }
         }}
       >
-        {loading ? "Creating your kit… (~30s)" : `${again ? "↻ Regenerate" : "✨ Generate kit"} · ${cost} credits`}
+        {loading ? "Creating your kit… (~30s)" : `${again ? "Regenerate" : "Generate kit"} · ${cost} credits`}
       </button>
       <ErrorNote message={error} compact />
     </div>
@@ -60,7 +61,7 @@ export function BookLinkForm({ bookId, initial }: { bookId: string; initial: str
           setMsg("");
           try {
             await api(`/api/books/${bookId}`, { bookLink: link.trim() }, "PATCH");
-            setMsg("Saved ✓");
+            setMsg("Saved");
             router.refresh();
           } catch (e) {
             setMsg((e as Error).message);
@@ -79,7 +80,7 @@ export function BookLinkForm({ bookId, initial }: { bookId: string; initial: str
 export function UseSubtitleButton({ bookId, subtitle, current }: { bookId: string; subtitle: string; current: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  if (current) return <span className="text-xs whitespace-nowrap text-success">Current subtitle ✓</span>;
+  if (current) return <span className="text-xs whitespace-nowrap text-success">Current subtitle</span>;
   return (
     <button
       className="btn-outline px-2 py-1 text-xs whitespace-nowrap"
@@ -100,14 +101,17 @@ export function CopyButton({ text, small }: { text: string; small?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      className={`btn-outline ${small ? "px-2 py-1 text-xs" : "py-1.5"}`}
+      className="btn-secondary btn-sm"
+      aria-label={copied ? "Copied" : "Copy"}
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
     >
-      {copied ? "Copied ✓" : "Copy"}
+      {copied ? <Check size={15} strokeWidth={2} aria-hidden /> : <Copy size={15} strokeWidth={1.8} aria-hidden />}
+      {small ? null : copied ? "Copied" : "Copy"}
+      {small && <span className="sr-only">{copied ? "Copied" : "Copy"}</span>}
     </button>
   );
 }
