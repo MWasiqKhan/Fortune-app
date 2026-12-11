@@ -44,7 +44,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
                 <span className="text-3xl font-bold">${p.priceUsd}</span>
                 <span className="muted">{p.priceUsd ? " / month" : ""}</span>
               </p>
-              <p className="mt-1 text-sm font-semibold text-gold">
+              <p className="mt-1 text-sm font-semibold text-gold-text">
                 {p.monthlyCredits ? `${fmtNum(p.monthlyCredits)} credits / month` : `${SIGNUP_BONUS_CREDITS} credits once`}
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-sm text-ink-soft">

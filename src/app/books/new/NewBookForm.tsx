@@ -83,7 +83,7 @@ export function NewBookForm({ audiences, lengths, defaultLength }: { audiences: 
           placeholder="What is the book about? Main character / main message, setting, how it should feel, anything important…"
         />
       </div>
-      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{error}</p>}
       <button className="btn-primary w-full sm:w-auto" disabled={loading}>
         {loading ? "Creating…" : "Create book"}
       </button>

@@ -186,9 +186,9 @@ export function AudiobookStudio(props: {
         </div>
 
         {switching && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm">
-            <p className="font-semibold text-red-800">Use {label(voice)} for the whole audiobook?</p>
-            <p className="mt-1 text-red-800">
+          <div className="rounded-xl border border-danger/40 bg-danger-bg p-4 text-sm">
+            <p className="font-semibold text-danger">Use {label(voice)} for the whole audiobook?</p>
+            <p className="mt-1 text-danger">
               One audiobook should have one narrator. The {narrated.length} chapter{narrated.length === 1 ? "" : "s"} already narrated by{" "}
               <b>{label(locked)}</b> will be redone with <b>{label(voice)}</b> ({sum(narrated)} credits).
             </p>
@@ -247,7 +247,7 @@ export function AudiobookStudio(props: {
                   <p className="font-semibold">
                     {ch.number}. {ch.title}
                   </p>
-                  <p className={`text-xs ${different ? "text-red-700" : "text-ink-soft"}`}>
+                  <p className={`text-xs ${different ? "text-danger" : "text-ink-soft"}`}>
                     {ch.audio
                       ? `🎧 ${fmtTime(ch.audio.seconds)} · ${label(ch.audio.voice)}${different ? " — different voice, please redo" : ""}`
                       : `≈ ${ch.minutes} min of audio · ${ch.cost} credits · takes ≈ ${fmtDuration(estimate(ch))}`}

@@ -139,7 +139,7 @@ export function EditingStudio(props: {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className={`text-sm ${tooLong ? "text-red-700" : "text-ink-soft"}`}>
+          <span className={`text-sm ${tooLong ? "text-danger" : "text-ink-soft"}`}>
             {words.toLocaleString()} words {tooLong ? `— max ${props.maxWords.toLocaleString()}` : `· ${cost} credits`}
           </span>
           <button className="btn-gold" onClick={run} disabled={loading || words === 0 || tooLong}>
@@ -178,9 +178,9 @@ export function EditingStudio(props: {
                   p.t === "=" ? (
                     <span key={i}>{p.s}</span>
                   ) : p.t === "-" ? (
-                    <del key={i} className="rounded bg-red-100 text-red-700">{p.s}</del>
+                    <del key={i} className="rounded bg-danger-bg text-danger">{p.s}</del>
                   ) : (
-                    <ins key={i} className="rounded bg-green-100 text-green-800 no-underline">{p.s}</ins>
+                    <ins key={i} className="rounded bg-success-bg text-success no-underline">{p.s}</ins>
                   ),
                 )}
               </div>
@@ -190,12 +190,12 @@ export function EditingStudio(props: {
             {diff && (
               <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
                 <input type="checkbox" checked={showChanges} onChange={(e) => setShowChanges(e.target.checked)} />
-                Highlight changes ({changes} change{changes === 1 ? "" : "s"}: <span className="text-red-700 line-through">removed</span>{" "}
-                <span className="text-green-800">added</span>)
+                Highlight changes ({changes} change{changes === 1 ? "" : "s"}: <span className="text-danger line-through">removed</span>{" "}
+                <span className="text-success">added</span>)
               </label>
             )}
             {applied && (
-              <p className="mt-2 text-xs text-green-800">Saved into the chapter ✓ The old text is in the chapter&apos;s Version history.</p>
+              <p className="mt-2 text-xs text-success">Saved into the chapter ✓ The old text is in the chapter&apos;s Version history.</p>
             )}
             {Math.abs(lengthChange) > 0.1 && (
               <p className="mt-3 rounded-lg bg-gold-soft p-2 text-xs">

@@ -51,7 +51,7 @@ export function BuyButton({
       <button className={className} onClick={go} disabled={loading}>
         {loading ? "Opening…" : children}
       </button>
-      {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+      {error && <p className="mt-2 text-xs text-danger">{error}</p>}
     </div>
   );
 }

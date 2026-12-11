@@ -122,7 +122,7 @@ export default async function MarketingPage({ params }: PageProps<"/books/[id]/m
               {kit.socialPosts.map((p, i) => (
                 <div key={i} className="rounded-lg bg-paper p-3">
                   <div className="mb-1 flex items-center justify-between">
-                    <span className="text-xs font-bold text-gold uppercase">{p.platform}</span>
+                    <span className="text-xs font-bold text-gold-text uppercase">{p.platform}</span>
                     <CopyButton text={plain(p.text)} small />
                   </div>
                   <p className="text-sm whitespace-pre-wrap">{plain(p.text)}</p>

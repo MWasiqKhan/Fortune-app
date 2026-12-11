@@ -60,7 +60,7 @@ export function VersionHistory({ chapterId, disabled, onRestored }: { chapterId:
       </button>
       {open && (
         <div className="mt-3 space-y-2">
-          {error && <p className="text-sm text-red-700">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           {!versions && !error && <p className="muted">Loading…</p>}
           {versions?.length === 0 && <p className="muted">No older versions yet. A version is saved every time you regenerate, apply an edit or save.</p>}
           {versions?.map((v) => (

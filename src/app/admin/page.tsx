@@ -151,7 +151,7 @@ async function Jobs() {
               <td className="p-3">
                 <StatusBadge status={j.status} refunded={j.refunded} />
                 {j.error && (
-                  <details className="mt-1 max-w-[320px] text-xs text-red-700">
+                  <details className="mt-1 max-w-[320px] text-xs text-danger">
                     <summary className="cursor-pointer truncate">{j.error.split("\n")[0]}</summary>
                     <pre className="mt-1 whitespace-pre-wrap break-words">{j.error}</pre>
                   </details>
@@ -197,7 +197,7 @@ async function Invites() {
   const mode = signupMode();
   return (
     <div className="space-y-4">
-      <p className={`rounded-lg p-3 text-sm ${mode === "invite" ? "bg-green-50 text-green-800" : "bg-gold-soft"}`}>
+      <p className={`rounded-lg p-3 text-sm ${mode === "invite" ? "bg-success-bg text-success" : "bg-gold-soft"}`}>
         Sign-up mode: <b>{mode}</b>.{" "}
         {mode === "invite"
           ? "New users need one of these codes to sign up."
@@ -261,7 +261,7 @@ async function ContentCheck() {
                 <td className="p-3">{c.book.title}</td>
                 <td className="p-3">{c.number}. {c.title}</td>
                 <td className="max-w-[200px] truncate p-3">{c.book.user.email}</td>
-                <td className="p-3 font-mono text-xs text-red-700">{chapterEnding(c.content)}</td>
+                <td className="p-3 font-mono text-xs text-danger">{chapterEnding(c.content)}</td>
               </tr>
             ))}
           </tbody>

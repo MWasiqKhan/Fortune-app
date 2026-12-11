@@ -107,7 +107,7 @@ export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Ch
     <div className="space-y-4">
       {confirmDialog}
       <div className="card space-y-3">
-        <p className="text-xs font-semibold tracking-wide text-gold uppercase">{unit.One} {chapter.number}</p>
+        <p className="text-xs font-semibold tracking-wide text-gold-text uppercase">{unit.One} {chapter.number}</p>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="input font-serif text-xl font-bold" disabled={streaming} />
         <div>
           <label className="label">What happens {unit.one === "page" ? "on this page" : "in this chapter"} (used by the AI)</label>
@@ -130,14 +130,14 @@ export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Ch
       </div>
 
       <ErrorNote message={error} />
-      {notice && !error && <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {notice && !error && <p className="rounded-lg bg-success-bg p-3 text-sm text-success">{notice}</p>}
 
       <div className="card">
         {/* Save sits ABOVE the text (and again below it) — never floating over the words */}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
           <span className="text-sm font-semibold">{unit.One} text</span>
           <span className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-            {!streaming && content.trim() && !isCompleteChapter(content) && <span className="text-red-700">⚠ Last sentence is not finished</span>}
+            {!streaming && content.trim() && !isCompleteChapter(content) && <span className="text-danger">⚠ Last sentence is not finished</span>}
             <span>{words.toLocaleString()} words</span>
             {dirty && !streaming && <span>· Unsaved changes</span>}
             <button className="btn-primary py-1.5" onClick={save} disabled={!dirty || saving || streaming}>

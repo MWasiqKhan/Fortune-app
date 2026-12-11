@@ -35,12 +35,12 @@ export function ImageProviderTest() {
           {loading ? "Testing… (up to a minute)" : "Run image test"}
         </button>
       </div>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       {result && (
         <div className="space-y-3">
           <p className="text-xs text-ink-soft">IMAGE_PROVIDERS order: {result.order.join(" → ") || "(empty)"}</p>
           {result.probes.map((p) => (
-            <div key={p.provider} className={`rounded-lg border p-3 text-sm ${p.ok ? "border-green-300 bg-green-50" : "border-red-200 bg-red-50"}`}>
+            <div key={p.provider} className={`rounded-lg border p-3 text-sm ${p.ok ? "border-success/40 bg-success-bg" : "border-danger/40 bg-danger-bg"}`}>
               <p className="font-semibold">
                 {p.ok ? "✅" : "❌"} {p.provider} · model <code>{p.model || "—"}</code> · HTTP {p.status ?? "—"} · {p.seconds}s
               </p>

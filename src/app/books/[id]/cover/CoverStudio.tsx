@@ -345,7 +345,7 @@ export function CoverStudio(props: {
           </button>
           {props.currentCoverUrl && <p className="mt-2 text-center text-xs text-ink-soft">A cover is already saved — saving again replaces it.</p>}
           {notice && (
-            <div className="mt-2 rounded-lg bg-green-50 p-2 text-center text-sm text-green-800">
+            <div className="mt-2 rounded-lg bg-success-bg p-2 text-center text-sm text-success">
               {notice}{" "}
               {notice.startsWith("Cover saved") && <Link href={`/books/${props.bookId}/publish`} className="font-semibold underline">Next: publishing files →</Link>}
             </div>
@@ -414,7 +414,7 @@ export function CoverStudio(props: {
                 className="input"
                 placeholder="e.g. a lighthouse at dusk, a girl with a red umbrella on the pier, soft golden light"
               />
-              <p className={`mt-1 text-right text-xs ${extra.length >= EXTRA_MAX ? "text-red-700" : "text-ink-soft"}`}>
+              <p className={`mt-1 text-right text-xs ${extra.length >= EXTRA_MAX ? "text-danger" : "text-ink-soft"}`}>
                 {extra.length}/{EXTRA_MAX}
               </p>
             </div>

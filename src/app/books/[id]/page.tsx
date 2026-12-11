@@ -145,11 +145,11 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
                         <span className="line-clamp-2 block text-sm text-ink-soft">{c.summary}</span>
                       </span>
                       {c.content.trim() && !isCompleteChapter(c.content) && (
-                        <span className="badge shrink-0 bg-red-50 text-red-700" title="The last sentence is not finished — regenerate or fix it">
+                        <span className="badge shrink-0 bg-danger-bg text-danger" title="The last sentence is not finished — regenerate or fix it">
                           ⚠ ends mid-sentence
                         </span>
                       )}
-                      <span className={`badge shrink-0 ${c.content.trim() ? "bg-green-100 text-green-800" : "bg-paper text-ink-soft"}`}>
+                      <span className={`badge shrink-0 ${c.content.trim() ? "bg-success-bg text-success" : "bg-paper text-ink-soft"}`}>
                         {c.content.trim() ? `${fmtNum(countWords(c.content))} w` : "Not written"}
                       </span>
                     </Link>

@@ -17,7 +17,7 @@ export default async function Home() {
         <p className="mt-1 text-sm tracking-wide text-ink-soft italic">{APP_TAGLINE}</p>
         <span className="badge mt-5 bg-gold-soft text-ink">✦ {SIGNUP_BONUS_CREDITS} free credits when you sign up</span>
         <h1 className="mt-5 font-serif text-4xl leading-tight font-bold sm:text-6xl">
-          Write, publish & market your book <span className="text-gold">with AI</span>
+          Write, publish & market your book <span className="text-gold-text">with AI</span>
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-ink-soft">
           {APP_NAME} by {COMPANY_NAME} takes authors from idea to a launch-ready book — manuscript, cover, Amazon files, marketing and audiobook. Pay only for

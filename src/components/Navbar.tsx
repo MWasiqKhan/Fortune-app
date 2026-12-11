@@ -21,7 +21,7 @@ export function Navbar({ user }: { user: CurrentUser | null }) {
     <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href={user ? "/dashboard" : "/"} className="flex items-center gap-2 font-serif text-lg font-bold">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink text-gold">F</span>
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink text-gold-text">F</span>
           <span className="flex flex-col leading-tight">
             <span className="text-base sm:text-lg">{APP_NAME}</span>
             <span className="hidden font-sans text-[11px] font-normal tracking-wide text-ink-soft italic min-[380px]:block">{APP_TAGLINE}</span>

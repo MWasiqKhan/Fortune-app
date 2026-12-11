@@ -134,7 +134,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
                       {c.addedByAI ? (
                         <AIBadge onKeep={() => setChar(i, { addedByAI: false })} onRemove={() => update((b) => ({ ...b, characters: b.characters.filter((_, j) => j !== i) }))} />
                       ) : (
-                        <button className="text-xs text-red-700 underline" onClick={() => update((b) => ({ ...b, characters: b.characters.filter((_, j) => j !== i) }))}>
+                        <button className="text-xs text-danger underline" onClick={() => update((b) => ({ ...b, characters: b.characters.filter((_, j) => j !== i) }))}>
                           Remove
                         </button>
                       )}
@@ -157,7 +157,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
                     {p.addedByAI ? (
                       <AIBadge onKeep={() => setPlace(i, { addedByAI: false })} onRemove={() => update((b) => ({ ...b, places: b.places.filter((_, j) => j !== i) }))} />
                     ) : (
-                      <button className="text-xs text-red-700 underline" onClick={() => update((b) => ({ ...b, places: b.places.filter((_, j) => j !== i) }))}>
+                      <button className="text-xs text-danger underline" onClick={() => update((b) => ({ ...b, places: b.places.filter((_, j) => j !== i) }))}>
                         Remove
                       </button>
                     )}
@@ -199,7 +199,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
             {busy === "save" ? "Saving…" : "Save Story Bible (free)"}
           </button>
           {dirty && <span className="text-xs text-ink-soft">Unsaved changes</span>}
-          {msg && !dirty && <span className="text-xs text-green-800">{msg}</span>}
+          {msg && !dirty && <span className="text-xs text-success">{msg}</span>}
         </div>
       )}
       <div className="mt-2">
@@ -262,14 +262,14 @@ export function ContinuityPanel(props: { bookId: string; report: ContinuityRepor
             {report.notChecked.length > 0 && ` · chapters ${report.notChecked.join(", ")} could not be checked (service busy) — run it again later`}
           </p>
           {report.issues.length === 0 ? (
-            <p className="mt-2 rounded-lg bg-green-50 p-3 text-sm text-green-800">No continuity problems found ✓</p>
+            <p className="mt-2 rounded-lg bg-success-bg p-3 text-sm text-success">No continuity problems found ✓</p>
           ) : (
             <ul className="mt-2 divide-y divide-line">
               {report.issues.map((it, i) => (
                 <li key={i} className="py-3 text-sm">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      <span className="badge mr-2 bg-red-50 text-red-700">{TYPE_LABEL[it.type] ?? it.type}</span>
+                      <span className="badge mr-2 bg-danger-bg text-danger">{TYPE_LABEL[it.type] ?? it.type}</span>
                       <b>
                         Chapter {it.chapterNumber}: {it.chapterTitle}
                       </b>

@@ -31,7 +31,7 @@ function ConfirmButton({ label, confirmLabel, onConfirm, disabled }: { label: st
       <button className="btn-outline px-2 py-1 text-xs" onClick={() => setArmed(false)}>Cancel</button>
     </span>
   ) : (
-    <button className="text-xs text-red-700 underline" disabled={disabled} onClick={() => setArmed(true)}>{label}</button>
+    <button className="text-xs text-danger underline" disabled={disabled} onClick={() => setArmed(true)}>{label}</button>
   );
 }
 

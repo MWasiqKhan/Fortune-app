@@ -76,7 +76,7 @@ export function AuthForm({
             />
             {mode === "signup" && <p className="mt-1 text-xs text-ink-soft">At least 8 characters.</p>}
           </div>
-          {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{error}</p>}
           <button className="btn-primary w-full" disabled={loading}>
             {loading ? "Please wait…" : mode === "login" ? "Log in" : "Sign up"}
           </button>

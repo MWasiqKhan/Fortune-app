@@ -38,5 +38,5 @@ export async function bookStatuses(bookIds: string[]): Promise<Map<string, BookS
 export const STATUS_CLASS: Record<BookStatus["tone"], string> = {
   new: "bg-paper text-ink-soft",
   progress: "bg-gold-soft text-ink",
-  done: "bg-green-100 text-green-800",
+  done: "bg-success-bg text-success",
 };

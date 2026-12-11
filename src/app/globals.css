@@ -1,60 +1,221 @@
 @import "tailwindcss";
 
-@theme {
-  --color-ink: #14213d;
-  --color-ink-soft: #3d4a66;
-  --color-gold: #c8962e;
-  --color-gold-soft: #f6ecd6;
-  --color-paper: #fbfaf7;
-  --color-line: #e6e2d8;
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-serif: Georgia, "Times New Roman", serif;
-}
-
+/* ==========================================================================
+   "Ink & Paper" design tokens. Every colour in the app comes from here.
+   Dark mode later: add a [data-theme="dark"] / prefers-color-scheme block that
+   redefines these same variables — components never use raw colours.
+   ========================================================================== */
 :root {
+  --ink: #152036;
+  --ink-hover: #22304d;
+  --paper: #f7f3ec;
+  --surface: #ffffff;
+  --surface-soft: #fbf8f3;
+  --surface-active: #f3ecdf;
+  --border: #e6ded0;
+  --border-strong: #d8cdba;
+  --text: #1c2333;
+  --text-muted: #5e6577;
+  --gold: #e3b04b;
+  --gold-strong: #c9922e;
+  --gold-text: #8a5a12;
+  --gold-soft: #fbf1dc;
+  --gold-soft-border: #ebd3a0;
+  --gold-soft-text: #6b470c;
+  --success: #1f6a49;
+  --success-bg: #e3f1ea;
+  --warning: #6b470c;
+  --warning-bg: #fbf1dc;
+  --danger: #8c2f1f;
+  --danger-bg: #f7e4e0;
+  --info: #245766;
+  --info-bg: #e7eef0;
+  --neutral-bg: #f0eadf;
+  --track: #ede5d6;
+  --on-ink: #f7f3ec; /* cream text on ink panels */
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+  --radius-control: 10px;
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+
+  --shadow-book: 0 10px 24px rgba(21, 32, 54, 0.18);
+  --shadow-card: 0 1px 2px rgba(21, 32, 54, 0.04);
+  --shadow-pop: 0 12px 32px rgba(21, 32, 54, 0.16);
+
   color-scheme: light;
 }
 
-body {
-  background: var(--color-paper);
-  color: var(--color-ink);
+/* Tailwind colour / font names → tokens (old names kept so every page follows the new palette) */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-active: var(--surface-active);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-gold: var(--gold);
+  --color-gold-strong: var(--gold-strong);
+  --color-gold-text: var(--gold-text);
+  --color-gold-soft: var(--gold-soft);
+  --color-gold-soft-border: var(--gold-soft-border);
+  --color-gold-soft-text: var(--gold-soft-text);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --color-neutral-bg: var(--neutral-bg);
+  --color-track: var(--track);
+  --color-on-ink: var(--on-ink);
+  /* legacy names used across the pages */
+  --color-ink-soft: var(--text-muted);
+  --color-line: var(--border);
+
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-display);
+  --radius-control: var(--radius-control);
+  --shadow-book: var(--shadow-book);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
 }
 
-@layer components {
-  .card {
-    @apply rounded-2xl border border-line bg-white p-5 shadow-sm;
-  }
-  .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
-  }
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 bg-ink text-white hover:bg-ink-soft;
-  }
-  .btn-gold {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 bg-gold text-white hover:brightness-110;
-  }
-  .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 border border-line bg-white text-ink hover:bg-paper;
-  }
-  .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 border border-red-200 bg-white text-red-700 hover:bg-red-50;
-  }
-  .input {
-    @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base outline-none focus:border-gold focus:ring-2 focus:ring-gold/30 sm:text-sm;
-  }
-  .label {
-    @apply mb-1 block text-sm font-medium text-ink-soft;
-  }
-  .badge {
-    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
-  }
-  .h1 {
-    @apply font-serif text-2xl font-bold sm:text-3xl;
-  }
-  .muted {
-    @apply text-sm text-ink-soft;
-  }
-  .prose-book {
-    @apply font-serif text-[17px] leading-8 whitespace-pre-wrap;
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--ink);
+  font-optical-sizing: auto;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+/* Visible focus for keyboard users everywhere */
+:focus-visible {
+  outline: 2px solid var(--gold-strong);
+  outline-offset: 2px;
+}
+
+/* ---------- Surfaces ---------- */
+@utility card {
+  @apply rounded-[18px] border border-border bg-surface p-6 shadow-card;
+}
+@utility card-soft {
+  @apply rounded-[18px] border border-border bg-surface-soft p-6;
+}
+
+/* ---------- Buttons: primary / accent / secondary / ghost / danger ---------- */
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 text-[14px] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary {
+  @apply btn bg-ink text-white hover:bg-ink-hover;
+}
+@utility btn-accent {
+  @apply btn bg-gold text-ink hover:brightness-105;
+}
+@utility btn-secondary {
+  @apply btn border border-border-strong bg-surface text-ink hover:bg-surface-soft;
+}
+@utility btn-ghost {
+  @apply btn bg-transparent text-ink hover:bg-surface-active;
+}
+@utility btn-danger {
+  @apply btn border border-danger/40 bg-surface text-danger hover:bg-danger-bg;
+}
+@utility btn-sm {
+  @apply min-h-9 px-3 text-[13px];
+}
+/* legacy names */
+@utility btn-outline {
+  @apply btn-secondary;
+}
+@utility btn-gold {
+  @apply btn-accent;
+}
+
+/* ---------- Form controls ---------- */
+@utility input {
+  @apply min-h-11 w-full rounded-control border border-border-strong bg-surface px-3 py-2 text-base text-text outline-none placeholder:text-text-muted/70 focus:border-gold-strong focus:ring-2 focus:ring-gold/30 sm:text-[15px];
+}
+@utility label {
+  @apply mb-1.5 block text-[14px] font-medium text-text;
+}
+@utility eyebrow {
+  @apply text-[12px] font-semibold tracking-[0.07em] text-gold-text uppercase;
+}
+
+/* ---------- Badges / status pills ---------- */
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap;
+}
+@utility badge-success {
+  @apply badge bg-success-bg text-success;
+}
+@utility badge-warning {
+  @apply badge bg-warning-bg text-warning;
+}
+@utility badge-danger {
+  @apply badge bg-danger-bg text-danger;
+}
+@utility badge-info {
+  @apply badge bg-info-bg text-info;
+}
+@utility badge-neutral {
+  @apply badge bg-neutral-bg text-text-muted;
+}
+
+/* ---------- Type ---------- */
+@utility h1 {
+  @apply font-serif text-[30px] leading-tight font-semibold text-ink sm:text-[38px];
+}
+@utility h2 {
+  @apply font-serif text-[22px] leading-snug font-semibold text-ink sm:text-[24px];
+}
+@utility muted {
+  @apply text-[14px] text-text-muted;
+}
+@utility meta {
+  @apply text-[13px] text-text-muted;
+}
+@utility link {
+  @apply font-semibold text-gold-text underline-offset-2 hover:underline;
+}
+/* Reading text (chapters, edits): Fraunces 18 / 1.75, ~68 characters per line */
+@utility prose-book {
+  @apply max-w-[68ch] font-serif text-[18px] leading-[1.75] whitespace-pre-wrap;
+}
+
+/* ---------- Progress ---------- */
+@utility progress {
+  @apply h-2 w-full overflow-hidden rounded-full bg-track;
+  & > span {
+    @apply block h-full rounded-full bg-gold-strong;
   }
 }

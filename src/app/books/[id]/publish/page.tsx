@@ -102,7 +102,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
         </div>
 
         {bad.length > 0 && (
-          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
             Finish {bad.length === 1 ? "the chapter" : `the ${bad.length} chapters`} marked ❌ above before building — a chapter that stops mid-sentence would go into
             your ebook and paperback.
           </p>
@@ -124,7 +124,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           </div>
         )}
         {outOfDate && (
-          <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800">
+          <p className="rounded-lg border border-danger/40 bg-danger-bg p-3 text-sm font-semibold text-danger">
             ⚠️ Your files are out of date — a chapter, the cover or the book details changed after they were built. Rebuild before uploading to KDP.
           </p>
         )}
@@ -134,7 +134,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
               Built {fmtDate(epub.createdAt)} · {meta.pageCount} pages · {meta.trimLabel ?? TRIM_SIZES[settings.trimSize].label}
             </p>
             {meta.pageCount !== undefined && meta.pageCount < KDP_MIN_PAGES && (
-              <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+              <p className="rounded-lg bg-danger-bg p-3 text-sm text-danger">
                 Your paperback has only {meta.pageCount} pages — Amazon needs at least {KDP_MIN_PAGES}. The ebook is fine.
               </p>
             )}

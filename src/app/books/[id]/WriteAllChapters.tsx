@@ -94,7 +94,7 @@ export function WriteAllChapters({
           {running || chapters.length === 0 ? <b>Writing all {unit.many}</b> : <><b>{chapters.length}</b> {chapters.length === 1 ? unit.one : unit.many} not written yet · {total} credits in total</>}
         </p>
         {chapters.length === 0 && !running ? (
-          <span className="text-sm text-green-800">All {unit.many} written ✓</span>
+          <span className="text-sm text-success">All {unit.many} written ✓</span>
         ) : running ? (
           <button
             className="btn-danger py-1.5"
@@ -117,12 +117,12 @@ export function WriteAllChapters({
           {queue.map((c) => (
             <li key={c.id}>
               <span
-                className={`inline-block w-24 ${status[c.id] === "done" ? "text-green-700" : status[c.id] === "failed" ? "text-red-700" : status[c.id] === "writing" ? "font-semibold" : "text-ink-soft"}`}
+                className={`inline-block w-24 ${status[c.id] === "done" ? "text-success" : status[c.id] === "failed" ? "text-danger" : status[c.id] === "writing" ? "font-semibold" : "text-ink-soft"}`}
               >
                 {icon[status[c.id] ?? "waiting"]}
               </span>
               {c.number}. {c.title}
-              {errors[c.id] && <span className="block pl-24 text-xs text-red-700">{errors[c.id]}</span>}
+              {errors[c.id] && <span className="block pl-24 text-xs text-danger">{errors[c.id]}</span>}
             </li>
           ))}
         </ul>

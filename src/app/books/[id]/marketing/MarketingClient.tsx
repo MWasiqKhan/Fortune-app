@@ -79,7 +79,7 @@ export function BookLinkForm({ bookId, initial }: { bookId: string; initial: str
 export function UseSubtitleButton({ bookId, subtitle, current }: { bookId: string; subtitle: string; current: boolean }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  if (current) return <span className="text-xs whitespace-nowrap text-green-700">Current subtitle ✓</span>;
+  if (current) return <span className="text-xs whitespace-nowrap text-success">Current subtitle ✓</span>;
   return (
     <button
       className="btn-outline px-2 py-1 text-xs whitespace-nowrap"

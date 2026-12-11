@@ -148,7 +148,7 @@ export function BookBasicsForm(props: {
           ))}
         </select>
         {legacy && (
-          <p className="mt-1 text-xs text-red-700">
+          <p className="mt-1 text-xs text-danger">
             Currently: &quot;{props.audience}&quot;. Please pick one age group — mixed audiences give mixed results.
           </p>
         )}

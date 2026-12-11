@@ -41,7 +41,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       </div>
 
       {checkout === "success" && (
-        <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
+        <div className="rounded-xl border border-success/40 bg-success-bg p-4 text-sm text-success">
           {fake ? "✅ Test payment done — your credits have been added." : "✅ Payment received! Your credits will appear in a few seconds — refresh the page if you don't see them yet."}
         </div>
       )}
@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="card bg-ink text-white">
           <p className="text-sm opacity-80">Total credits</p>
-          <p className="mt-1 text-4xl font-bold text-gold">{fmtNum(user.credits)}</p>
+          <p className="mt-1 text-4xl font-bold text-gold-text">{fmtNum(user.credits)}</p>
           <div className="mt-4">
             <Link href="/pricing" className="btn-gold py-2">Buy credits</Link>
           </div>
@@ -169,7 +169,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                       <p className="font-medium">{t.description}</p>
                       <p className="text-xs text-ink-soft">{fmtDate(t.createdAt)}</p>
                     </td>
-                    <td className={`p-3 text-right font-semibold whitespace-nowrap ${t.amount >= 0 ? "text-green-700" : "text-red-700"}`}>
+                    <td className={`p-3 text-right font-semibold whitespace-nowrap ${t.amount >= 0 ? "text-success" : "text-danger"}`}>
                       {t.amount >= 0 ? "+" : ""}{fmtNum(t.amount)}
                     </td>
                     <td className="p-3 text-right text-xs whitespace-nowrap text-ink-soft">= {fmtNum(t.balanceAfter)}</td>
