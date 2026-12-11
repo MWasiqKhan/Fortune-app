@@ -134,6 +134,78 @@ export async function uploadCharacterRef(userId: string, characterId: string, fi
 
 /* -------------------------------- Scenes -------------------------------- */
 
+type ChapterScene = { title: string; description: string; characters: string[] };
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Is this name (or creature word) in the text, as a whole word? Plurals count ("fireflies" ↔ "firefly"). */
+const mentions = (text: string, word: string) => {
+  const w = escapeRe(word.toLowerCase()).replace(/y$/, "(?:y|ies)");
+  return new RegExp(`(^|[^\\p{L}])${w}(?:s|es)?([^\\p{L}]|$)`, "u").test(text.toLowerCase());
+};
+/** A character appears in a chapter when their name — or its first word ("Maya" for "Maya Lopez") — is in it. */
+const inChapter = (text: string, name: string) => mentions(text, name) || (name.includes(" ") && !/^the\s/i.test(name) && mentions(text, name.split(" ")[0]));
+
+// People and creatures a picture could wrongly add. One that the chapter never mentions = invented.
+const BEINGS =
+  "mouse mice rabbit bunny hare fox badger owl hedgehog squirrel deer stag wolf bear cat kitten dog puppy bird robin crow raven duck goose swan frog toad snail beetle bee butterfly moth spider ant worm firefly fish horse pony cow pig sheep goat chicken hen mole otter bat lion tiger elephant monkey dragon unicorn fairy elf goblin troll giant witch wizard ghost robot king queen prince princess knight boy girl man woman baby child children grandmother grandfather granny grandpa mother father";
+const BEING_WORDS = BEINGS.split(" ");
+
+/**
+ * The problems of a suggested scene for ONE chapter: characters from other chapters, or people /
+ * creatures the chapter never mentions (e.g. a "moss-covered mouse" that is not in the story).
+ */
+function sceneProblems(scene: ChapterScene, chapterText: string, known: string[]): string[] {
+  const problems: string[] = [];
+  for (const name of known) {
+    if (!inChapter(chapterText, name) && inChapter(`${scene.description} ${scene.characters.join(" ")}`, name)) problems.push(`"${name}" is not in this chapter`);
+  }
+  for (const being of BEING_WORDS) {
+    if (mentions(scene.description, being) && !mentions(chapterText, being)) problems.push(`there is no ${being} in this chapter`);
+  }
+  return problems;
+}
+
+/** Ask for ONE scene from ONE chapter, using only its text and the characters in it. Retries once if it adds anyone else. */
+async function sceneForChapter<C extends { id: string; number: number; title: string; content: string }>(
+  book: Awaited<ReturnType<typeof getOwnedBook>>,
+  ch: C,
+  known: string[],
+): Promise<{ ch: C; scene: ChapterScene; provider: string }> {
+  const text = ch.content.slice(0, 14000);
+  const present = known.filter((n) => inChapter(text, n));
+  const absent = known.filter((n) => !present.includes(n));
+  let problems: string[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { data, provider } = await generateJSON<{ title?: string; description?: string; characters?: string[] }>({
+      prompt: `You are an art director for an illustrated book. Choose ONE moment from Chapter ${ch.number} ("${ch.title}") below that makes a strong picture.
+Book: ${book.title} (${book.genre}). Readers: ${audienceText(book)}.
+Characters in THIS chapter: ${present.join(", ") || "(only the ones named in the text)"}
+${absent.length ? `NOT in this chapter (never show them): ${absent.join(", ")}\n` : ""}
+Rules: show ONLY characters, creatures, objects and events that are in THIS chapter's text. Do not add any person or animal the text does not mention, and nothing from other chapters.
+${problems.length ? `Your last answer was wrong: ${problems.join("; ")}. Pick a moment with only what is in this chapter.\n` : ""}
+--- Chapter ${ch.number}: ${ch.title} ---
+${text}
+---
+
+Return: a short title, a visual description (max 60 words: who is where doing what, setting, time of day, mood — only what can be seen, no text or signs), and the names of the characters who appear (only from the list above).
+Return ONLY JSON: {"title":"","description":"","characters":[""]}`,
+      temperature: attempt === 0 ? 0.6 : 0.3,
+      maxTokens: 1500,
+    });
+    const scene: ChapterScene = {
+      title: String(data.title ?? "").trim(),
+      description: String(data.description ?? "").trim(),
+      // "In this picture" may only list characters who are really in the chapter
+      characters: (data.characters ?? []).map((n) => String(n).trim()).filter((n) => n && present.some((p) => p.toLowerCase() === n.toLowerCase())),
+    };
+    if (!scene.description) continue;
+    problems = sceneProblems(scene, text, known);
+    if (problems.length === 0) return { ch, scene, provider };
+    console.warn(`[illustration] chapter ${ch.number} scene rejected: ${problems.join("; ")}`);
+  }
+  throw new AppError(`No valid scene for chapter ${ch.number}`, 502);
+}
+
 /** Suggest one scene per written chapter (that has no picture yet) from the chapter text. */
 export async function suggestScenes(userId: string, bookId: string) {
   const book = await getOwnedBook(userId, bookId);
@@ -156,26 +228,22 @@ export async function suggestScenes(userId: string, bookId: string) {
       input: { chapters: todo.length },
     },
     async () => {
-      const { data, provider } = await generateJSON<{ scenes?: { chapter: number; title: string; description: string; characters?: string[] }[] }>({
-        prompt: `You are an art director for an illustrated book. For EACH chapter below choose ONE moment that makes a strong picture.
-Book: ${book.title} (${book.genre}). Readers: ${audienceText(book)}.
-Main characters: ${cast.map((c) => c.name).join(", ") || "(none listed)"}
-
-${todo.map((c) => `--- Chapter ${c.number}: ${c.title} ---\n${c.recap || c.content.slice(0, 3500)}`).join("\n\n")}
-
-For each chapter return: a short title, a visual description (max 60 words: who is where doing what, setting, time of day, mood — only what can be seen, no text or signs), and the names of the main characters who appear.
-Return ONLY JSON: {"scenes":[{"chapter":1,"title":"","description":"","characters":[""]}]}`,
-        temperature: 0.6,
-        maxTokens: 6000,
-      });
-      const byNumber = new Map(todo.map((c) => [c.number, c]));
+      // Every name the book knows: Story Bible characters + the illustration cast
+      const bible = readStoryBible(book.storyBible);
+      const known = [...new Set([...(bible?.characters.map((c) => c.name) ?? []), ...cast.map((c) => c.name)])];
+      // One request per chapter (a few at a time), each with ONLY that chapter's text and characters
+      const results: ({ ch: (typeof todo)[number]; scene: ChapterScene; provider: string } | null)[] = [];
+      for (let i = 0; i < todo.length; i += 4) {
+        results.push(...(await Promise.all(todo.slice(i, i + 4).map((ch) => sceneForChapter(book, ch, known).catch(() => null)))));
+      }
       let order = Math.max(0, ...existing.map((e) => e.order)) + 1;
       const created = [];
-      for (const sc of data.scenes ?? []) {
-        const ch = byNumber.get(Number(sc.chapter));
-        if (!ch || !sc.description) continue;
-        byNumber.delete(ch.number);
-        const names = (sc.characters ?? []).map((n) => String(n).toLowerCase());
+      let provider = "";
+      for (const r of results) {
+        if (!r) continue;
+        const { ch, scene: sc } = r;
+        provider = r.provider;
+        const names = sc.characters.map((n) => n.toLowerCase());
         created.push(
           await db.illustration.create({
             data: {

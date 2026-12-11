@@ -174,6 +174,7 @@ Rules:
       ? "This is the FINAL chapter: bring the story to its climax and resolve it with a satisfying ending."
       : `This is chapter ${opts.chapter.number} of ${total}, NOT the end of the book. Do not resolve the main story and do not write a closing, "everything is fine now" or reflective farewell ending. End with forward momentum: an open question, a new problem, a decision still to be made or a hook that makes the reader turn the page.`
   }
+- Stay inside THIS chapter: write only the events in "This chapter should cover". Do not bring in characters or events that the outline places in later chapters (if a character first appears in chapter ${opts.chapter.number + 1} or later, they must not appear here yet). If you need more words, deepen the scenes of this chapter instead.
 - Fresh language: do not reuse phrases, images or sentence patterns from earlier chapters, especially in the last paragraph.
 - Do NOT start with the chapter title or "Chapter ${opts.chapter.number}" — start directly with the story text.
 - Keep the audience and reading level exactly as described above, the same as in every other chapter.
