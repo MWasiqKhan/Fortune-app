@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const ERROR_MARKER = "[[FP_ERROR]]";
 
@@ -15,6 +16,7 @@ type Status = "waiting" | "writing" | "done" | "failed" | "skipped";
  */
 export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[]; costPerChapter: number }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [queue, setQueue] = useState<Ch[]>([]); // the chapters of the current run (the page refreshes as they get written)
@@ -43,7 +45,7 @@ export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[];
   }
 
   async function run() {
-    if (!confirm(`Write ${chapters.length} chapter${chapters.length === 1 ? "" : "s"} for ${total} credits (${costPerChapter} each)? Keep this page open — each chapter takes about 1–2 minutes. You can stop at any time.`)) return;
+    if (!(await ask({ title: `Write ${chapters.length} chapter${chapters.length === 1 ? "" : "s"}?`, message: `This costs ${total} credits (${costPerChapter} each, charged chapter by chapter). Keep this page open — each chapter takes about 1–2 minutes. You can stop at any time.`, confirmLabel: `Write all · ${total} cr` }))) return;
     stopRef.current = false;
     setStopping(false);
     setRunning(true);
@@ -77,6 +79,7 @@ export function WriteAllChapters({ chapters, costPerChapter }: { chapters: Ch[];
 
   return (
     <div className="mt-4 rounded-xl border border-gold/40 bg-gold-soft/30 p-3">
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           {running || chapters.length === 0 ? <b>Writing all chapters</b> : <><b>{chapters.length}</b> chapter{chapters.length === 1 ? "" : "s"} not written yet · {total} credits in total</>}

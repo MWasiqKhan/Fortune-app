@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 export function BuyButton({
   kind,
@@ -20,6 +21,7 @@ export function BuyButton({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,7 +30,7 @@ export function BuyButton({
       router.push("/signup");
       return;
     }
-    if (confirmText && !confirm(confirmText)) return;
+    if (confirmText && !(await ask({ title: confirmText, confirmLabel: "Yes, continue", danger: true }))) return;
     setLoading(true);
     setError("");
     try {
@@ -45,6 +47,7 @@ export function BuyButton({
 
   return (
     <div>
+      {confirmDialog}
       <button className={className} onClick={go} disabled={loading}>
         {loading ? "Opening…" : children}
       </button>

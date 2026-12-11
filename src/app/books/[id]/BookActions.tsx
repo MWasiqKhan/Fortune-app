@@ -4,15 +4,17 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api, downloadPost } from "@/lib/client";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 export function OutlineButton({ bookId, hasChapters, cost, defaultCount }: { bookId: string; hasChapters: boolean; cost: number; defaultCount: number }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [count, setCount] = useState(defaultCount);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
   async function run() {
-    if (hasChapters && !confirm("Generate a NEW outline? This replaces ALL current chapters (including written text).")) return;
+    if (hasChapters && !(await ask({ title: "Generate a new outline?", message: "This replaces ALL current chapters, including the text you already wrote. The Story Bible is rebuilt too.", confirmLabel: `New outline · ${cost} cr`, danger: true }))) return;
     setLoading(true);
     setError("");
     try {
@@ -27,6 +29,7 @@ export function OutlineButton({ bookId, hasChapters, cost, defaultCount }: { boo
 
   return (
     <div className="flex flex-col items-stretch gap-2 sm:items-end">
+      {confirmDialog}
       <div className="flex items-center gap-2">
         <label className="text-sm text-ink-soft" htmlFor="count">Chapters</label>
         <input id="count" type="number" min={3} max={30} value={count} onChange={(e) => setCount(Number(e.target.value))} className="input w-20" />
@@ -172,11 +175,14 @@ export function TitleCaseHint({ bookId, suggestion }: { bookId: string; suggesti
 
 export function DeleteBookButton({ bookId }: { bookId: string }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   return (
+    <>
+    {confirmDialog}
     <button
       className="btn-danger w-full"
       onClick={async () => {
-        if (!confirm("Delete this book and all its chapters? This cannot be undone.")) return;
+        if (!(await ask({ title: "Delete this book?", message: "The book, all its chapters, pictures and files are deleted. This cannot be undone.", confirmLabel: "Delete book", danger: true }))) return;
         await api(`/api/books/${bookId}`, undefined, "DELETE");
         router.push("/books");
         router.refresh();
@@ -184,5 +190,6 @@ export function DeleteBookButton({ bookId }: { bookId: string }) {
     >
       Delete book
     </button>
+    </>
   );
 }

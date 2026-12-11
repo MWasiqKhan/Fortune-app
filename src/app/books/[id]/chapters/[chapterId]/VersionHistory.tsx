@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { fmtDate } from "@/lib/format";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Version = { id: string; title: string; content: string; reason: string; createdAt: string };
 
@@ -20,6 +21,7 @@ export function VersionHistory({ chapterId, disabled, onRestored }: { chapterId:
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, ask] = useConfirm();
   const [error, setError] = useState("");
 
   async function toggle() {
@@ -34,7 +36,7 @@ export function VersionHistory({ chapterId, disabled, onRestored }: { chapterId:
   }
 
   async function restore(v: Version) {
-    if (!confirm(`Restore the version from ${fmtDate(v.createdAt)}? Your current text is kept in the history too.`)) return;
+    if (!(await ask({ title: `Restore the version from ${fmtDate(v.createdAt)}?`, message: "Your current text is kept in the history too.", confirmLabel: "Restore" }))) return;
     setBusy(true);
     setError("");
     try {
@@ -51,6 +53,7 @@ export function VersionHistory({ chapterId, disabled, onRestored }: { chapterId:
 
   return (
     <div className="card">
+      {confirmDialog}
       <button className="flex w-full items-center justify-between text-sm font-semibold" onClick={toggle} disabled={disabled}>
         <span>🕘 Version history</span>
         <span className="text-ink-soft">{open ? "▲" : "▼"}</span>

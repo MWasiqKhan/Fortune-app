@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { getPlan } from "@/lib/config";
+import { bookStatuses } from "@/lib/book-status";
 import { refundStaleJobs } from "@/lib/jobs";
 import { fmtDate, fmtNum, jobLabel } from "@/lib/format";
 import { BuyButton } from "@/components/BuyButton";
@@ -30,6 +31,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     db.creditTransaction.findMany({ where: { userId: user.id }, orderBy: { createdAt: "desc" }, take: 15 }),
   ]);
   const plan = getPlan(user.plan);
+  const statuses = await bookStatuses(books.map((b) => b.id));
 
   return (
     <div className="space-y-8">
@@ -126,7 +128,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
             {books.map((b) => (
               <Link key={b.id} href={`/books/${b.id}`} className="card hover:border-gold">
                 <p className="font-serif text-lg font-bold">{b.title}</p>
-                <p className="muted">{b.genre} · {b._count.chapters} chapters · {b.status}</p>
+                <p className="muted">{b.genre} · {statuses.get(b.id)!.label}</p>
               </Link>
             ))}
           </div>

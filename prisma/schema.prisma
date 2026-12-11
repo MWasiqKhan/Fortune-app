@@ -123,7 +123,7 @@ model Book {
   coverFileId String? // final front cover (a BookFile)
 
   audienceNote   String  @default("") // optional "more about your readers"
-  chapterLength  String  @default("medium") // short | medium | long (CHAPTER_LENGTHS in src/lib/config.ts)
+  chapterLength  String  @default("medium") // tiny | short | medium | long (CHAPTER_LENGTHS in src/lib/config.ts)
   bookLink       String  @default("") // store link (e.g. Amazon) used in marketing texts
   audiobookVoice String? // the ONE narrator of this book's audiobook (set by the first narrated chapter)
 

@@ -48,6 +48,7 @@ export const EDITING_MAX_WORDS = 8000;
 
 /** How long each AI-written chapter should be. The AI is allowed about ±15%. */
 export const CHAPTER_LENGTHS = {
+  tiny: { label: "Very short (~700 words — early readers)", words: 700 },
   short: { label: "Short (~1,500 words per chapter)", words: 1500 },
   medium: { label: "Medium (~2,500 words per chapter)", words: 2500 },
   long: { label: "Long (~3,500 words per chapter)", words: 3500 },

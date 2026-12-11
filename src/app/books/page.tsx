@@ -2,6 +2,8 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
+import { audienceLabel } from "@/lib/config";
+import { bookStatuses, STATUS_CLASS } from "@/lib/book-status";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "My books" };
@@ -13,6 +15,7 @@ export default async function BooksPage() {
     orderBy: { updatedAt: "desc" },
     include: { _count: { select: { chapters: true } } },
   });
+  const statuses = await bookStatuses(books.map((b) => b.id));
 
   return (
     <div className="space-y-6">
@@ -34,9 +37,9 @@ export default async function BooksPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {books.map((b) => (
             <Link key={b.id} href={`/books/${b.id}`} className="card flex flex-col hover:border-gold">
-              <span className="badge self-start bg-gold-soft text-ink">{b.status}</span>
+              <span className={`badge self-start ${STATUS_CLASS[statuses.get(b.id)!.tone]}`}>{statuses.get(b.id)!.label}</span>
               <p className="mt-2 font-serif text-xl font-bold">{b.title}</p>
-              <p className="muted">{b.genre} · for {b.audience}</p>
+              <p className="muted">{b.genre} · for {audienceLabel(b.audience)}</p>
               <p className="mt-2 line-clamp-2 text-sm text-ink-soft">{b.idea}</p>
               <p className="mt-auto pt-3 text-xs text-ink-soft">{b._count.chapters} chapters · updated {fmtDate(b.updatedAt)}</p>
             </Link>

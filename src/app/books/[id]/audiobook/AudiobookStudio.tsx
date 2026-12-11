@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { ErrorNote } from "@/components/ErrorNote";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Chapter = {
   id: string;
@@ -56,6 +57,7 @@ export function AudiobookStudio(props: {
   secondsPer1000Chars: number;
 }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [voice, setVoice] = useState(props.defaultVoice);
   const [sample, setSample] = useState<string | null>(null);
   const [working, setWorking] = useState<string | null>(null); // chapter id, "sample", "all" or "switch"
@@ -120,7 +122,7 @@ export function AudiobookStudio(props: {
   }
 
   async function narrateOne(ch: Chapter) {
-    if (ch.audio && !confirm(`Narrate chapter ${ch.number} again for ${ch.cost} credits? The old audio is replaced.`)) return;
+    if (ch.audio && !(await ask({ title: `Narrate chapter ${ch.number} again?`, message: `This costs ${ch.cost} credits. The old audio is replaced.`, confirmLabel: `Narrate again · ${ch.cost} cr` }))) return;
     setWorking(ch.id);
     setProgress("");
     await narrateList([ch], "");
@@ -128,7 +130,7 @@ export function AudiobookStudio(props: {
 
   async function narrateAll(list: Chapter[]) {
     const time = fmtDuration(list.reduce((n, c) => n + estimate(c), 0));
-    if (!confirm(`Narrate ${list.length} chapter${list.length === 1 ? "" : "s"} for ${sum(list)} credits? Keep this page open — it takes about ${time} in total.`)) return;
+    if (!(await ask({ title: `Narrate ${list.length} chapter${list.length === 1 ? "" : "s"}?`, message: `This costs ${sum(list)} credits. Keep this page open — it takes about ${time} in total.`, confirmLabel: `Narrate · ${sum(list)} cr` }))) return;
     setWorking("all");
     await narrateList(list, "All chapters narrated ✓");
   }
@@ -148,6 +150,7 @@ export function AudiobookStudio(props: {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <section className="card flex flex-wrap items-center justify-between gap-3 border-gold bg-gold-soft">
         <div>
           {locked ? (

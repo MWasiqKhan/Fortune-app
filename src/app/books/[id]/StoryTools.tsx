@@ -8,6 +8,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import type { StoryBible, StoryCharacter, StoryPlace } from "@/lib/story-bible";
 import type { ContinuityReport } from "@/lib/services/continuity";
 import { fmtDate } from "@/lib/format";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const EMPTY: StoryBible = { characters: [], places: [], facts: [], tone: "", pointOfView: "" };
 const newCharacter = (): StoryCharacter => ({ name: "", role: "", age: "", facts: "", relationships: "" });
@@ -26,6 +27,7 @@ function AIBadge({ onKeep, onRemove }: { onKeep: () => void; onRemove: () => voi
 /** Editable Story Bible: the names and facts every chapter must follow. */
 export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | null; writtenChapters: number; buildCost: number }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [bible, setBible] = useState<StoryBible | null>(props.bible);
   const [savedJson, setSavedJson] = useState(JSON.stringify(props.bible));
   const [busy, setBusy] = useState<"" | "save" | "build">("");
@@ -66,7 +68,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
   }
 
   async function build() {
-    if (bible && !confirm("Replace the current Story Bible with one built from your chapters?")) return;
+    if (bible && !(await ask({ title: "Rebuild the Story Bible?", message: "The current Story Bible is replaced with one built from your chapters.", confirmLabel: `Rebuild · ${props.buildCost} cr` }))) return;
     setBusy("build");
     setError("");
     try {
@@ -84,6 +86,7 @@ export function StoryBibleEditor(props: { bookId: string; bible: StoryBible | nu
 
   return (
     <section className="card" id="story-bible">
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-serif text-xl font-bold">📖 Story Bible</h2>

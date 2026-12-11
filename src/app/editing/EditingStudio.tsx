@@ -5,6 +5,7 @@ import { diffWords } from "@/lib/diff";
 import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api } from "@/lib/client";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 type Mode = { id: string; label: string; description: string };
 type ChapterOpt = { id: string; label: string; words: number };
@@ -20,6 +21,7 @@ export function EditingStudio(props: {
   maxWords: number;
 }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [source, setSource] = useState<"text" | "chapter">(props.initialChapterId ? "chapter" : "text");
   const [text, setText] = useState("");
   const [chapterId, setChapterId] = useState(props.initialChapterId ?? props.chapters[0]?.id ?? "");
@@ -53,7 +55,7 @@ export function EditingStudio(props: {
 
   async function applyToChapter() {
     if (!result || !chapterId) return;
-    if (!confirm("Replace the chapter text with the edited version? The current text is kept in the chapter's Version history.")) return;
+    if (!(await ask({ title: "Apply the edit to the chapter?", message: "The chapter text is replaced with the edited version. The current text is kept in the chapter's Version history.", confirmLabel: "Apply to chapter" }))) return;
     setError("");
     try {
       await api(`/api/chapters/${chapterId}`, { content: result.result, reason: "edit" }, "PATCH");
@@ -72,6 +74,7 @@ export function EditingStudio(props: {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <div className="card space-y-4">
         <div className="flex gap-2">
           <button className={source === "text" ? "btn-primary" : "btn-outline"} onClick={() => setSource("text")}>Paste text</button>

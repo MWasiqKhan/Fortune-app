@@ -6,6 +6,7 @@ import { ErrorNote } from "@/components/ErrorNote";
 import { api } from "@/lib/client";
 import { isCompleteChapter } from "@/lib/chapter-check";
 import { VersionHistory } from "./VersionHistory";
+import { useConfirm } from "@/components/ConfirmDialog";
 
 const ERROR_MARKER = "[[FP_ERROR]]";
 const RESET_MARKER = "[[FP_RESET]]";
@@ -23,6 +24,7 @@ type Chapter = { id: string; number: number; title: string; summary: string; con
 
 export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: number }) {
   const router = useRouter();
+  const [confirmDialog, ask] = useConfirm();
   const [title, setTitle] = useState(chapter.title);
   const [summary, setSummary] = useState(chapter.summary);
   const [content, setContent] = useState(chapter.content);
@@ -53,7 +55,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
   }
 
   async function generate() {
-    if (content.trim() && !confirm(`Regenerate this chapter for ${cost} credits? The current text will be replaced.`)) return;
+    if (content.trim() && !(await ask({ title: "Regenerate this chapter?", message: `This costs ${cost} credits. The current text is replaced (it stays in Version history).`, confirmLabel: `Regenerate · ${cost} cr` }))) return;
     if (dirty && (title !== saved.title || summary !== saved.summary)) {
       // Use the latest title/summary for the generation.
       await api(`/api/chapters/${chapter.id}`, { title, summary }, "PATCH");
@@ -103,6 +105,7 @@ export function ChapterEditor({ chapter, cost }: { chapter: Chapter; cost: numbe
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="card space-y-3">
         <p className="text-xs font-semibold tracking-wide text-gold uppercase">Chapter {chapter.number}</p>
         <input value={title} onChange={(e) => setTitle(e.target.value)} className="input font-serif text-xl font-bold" disabled={streaming} />
