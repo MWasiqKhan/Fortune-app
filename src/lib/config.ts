@@ -24,8 +24,11 @@ export const CREDIT_COSTS = {
   "audiobook.minPerChapter": 10, // narration never costs less than this per chapter
   "audiobook.preview": 1, // short voice sample
 
-  // ---- Phase 3 (not live yet — placeholder so the layer is ready) ----
-  "illustration.image": 15,
+  // Illustrations (pictures inside the book)
+  "illustration.draft": 8, // one scene picture, draft quality (faster, cheaper — good for trying ideas)
+  "illustration.final": 15, // one scene picture, final high quality (for the printed book)
+  "illustration.character": 15, // one character reference image (keeps the character looking the same)
+  "illustration.scenes": 2, // suggest one scene per chapter from the chapter text
 } as const;
 
 export type CreditAction = keyof typeof CREDIT_COSTS;
@@ -112,6 +115,9 @@ export const PRICE_LIST: { service: string; action: string; cost: string }[] = [
   { service: "Publishing files", action: "Ebook EPUB + print PDF + print cover PDF", cost: `${CREDIT_COSTS["publishing.epubPdf"]}` },
   { service: "Publishing files", action: "Quick export (.docx / .md)", cost: `${CREDIT_COSTS["publishing.export"]}` },
   { service: "Marketing", action: "Full marketing kit", cost: `${CREDIT_COSTS["marketing.kit"]}` },
+  { service: "Illustrations", action: "Character reference image", cost: `${CREDIT_COSTS["illustration.character"]}` },
+  { service: "Illustrations", action: "Scene picture — draft / final quality", cost: `${CREDIT_COSTS["illustration.draft"]} / ${CREDIT_COSTS["illustration.final"]}` },
+  { service: "Illustrations", action: "Suggest scenes from your chapters", cost: `${CREDIT_COSTS["illustration.scenes"]}` },
   {
     service: "Audiobook",
     action: "Narrate a chapter",
@@ -222,7 +228,13 @@ export const SERVICES = {
     href: "/books",
     text: "One AI narrator reads your whole book — download an MP3 per chapter.",
   },
-  illustration: { name: "Book illustration", icon: "🖼️", live: false, href: "#", text: "Illustrations inside your book." },
+  illustration: {
+    name: "Illustrations",
+    icon: "🖼️",
+    live: true,
+    href: "/illustrations",
+    text: "Pictures for every chapter in one art style, with characters that look the same on every page — placed in your ebook and print book.",
+  },
 } as const;
 
 /** Print book sizes offered (inches). All are standard Amazon KDP paperback trim sizes. */
@@ -260,3 +272,23 @@ export const COVER_STYLES = [
   { id: "watercolor", label: "Watercolor / soft", prompt: "soft watercolor illustration, gentle textures, pastel tones" },
   { id: "vintage", label: "Vintage / classic", prompt: "vintage classic book illustration, engraved texture, muted retro palette" },
 ] as const;
+
+/** Art styles for illustrations — chosen once per book and used for EVERY picture. */
+export const ILLUSTRATION_STYLES = [
+  { id: "watercolor_kids", label: "Watercolor children's book", prompt: "soft watercolor children's book illustration, gentle washes, visible paper texture, warm friendly colours" },
+  { id: "soft_digital", label: "Soft digital painting", prompt: "soft digital painting, smooth brushwork, warm cinematic light, storybook feel" },
+  { id: "ink_sketch", label: "Ink sketch", prompt: "black ink line sketch with light cross-hatching on cream paper, classic book illustration" },
+  { id: "painterly", label: "Painterly", prompt: "rich painterly oil-paint illustration, visible brush strokes, deep colours" },
+  { id: "flat_vector", label: "Flat vector", prompt: "clean flat vector illustration, simple shapes, bold flat colours, no gradients" },
+  { id: "realistic", label: "Realistic", prompt: "realistic detailed illustration, natural lighting, lifelike proportions" },
+] as const;
+export type IllustrationStyleId = (typeof ILLUSTRATION_STYLES)[number]["id"];
+export const illustrationStyle = (id: string | null | undefined) => ILLUSTRATION_STYLES.find((s) => s.id === id) ?? ILLUSTRATION_STYLES[0];
+
+/** Where a picture goes in the book. */
+export const ILLUSTRATION_PLACEMENTS = {
+  after_title: "Under the chapter title",
+  full_page_before: "Full page before the chapter",
+  none: "Not in the book (just keep it)",
+} as const;
+export type IllustrationPlacement = keyof typeof ILLUSTRATION_PLACEMENTS;

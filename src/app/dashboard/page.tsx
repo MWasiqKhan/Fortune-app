@@ -89,7 +89,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/books/new" className="card hover:border-gold">
           <p className="text-2xl">✍️</p>
           <p className="mt-2 font-semibold">Start a new book</p>
@@ -104,6 +104,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
           <p className="text-2xl">📣</p>
           <p className="mt-2 font-semibold">Market a book</p>
           <p className="muted">Open a book → Marketing kit</p>
+        </Link>
+        <Link href="/illustrations" className="card hover:border-gold">
+          <p className="text-2xl">🖼️</p>
+          <p className="mt-2 font-semibold">Illustrate a book</p>
+          <p className="muted">One style, same characters on every page</p>
         </Link>
       </section>
 

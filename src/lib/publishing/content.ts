@@ -6,6 +6,9 @@ import { readStoredFile } from "../storage";
 import type { MarketingKitData } from "../services/prompts";
 import { personalize, stripMarkdown } from "../marketing-text";
 
+/** An illustration placed in the book (see Illustration.placement). */
+export type BookPicture = { id: string; placement: "after_title" | "full_page_before"; data: Uint8Array; mime: string; width: number; height: number };
+
 /** Everything needed to build the publishing files for one book. */
 export type BookContent = {
   id: string;
@@ -13,7 +16,7 @@ export type BookContent = {
   subtitle: string;
   author: string;
   settings: BookSettings;
-  chapters: { number: number; title: string; content: string }[];
+  chapters: { number: number; title: string; content: string; pictures: BookPicture[] }[];
   blurb: string;
   cover?: { data: Uint8Array; mime: string };
 };
@@ -34,6 +37,7 @@ export async function publishingFingerprint(bookId: string) {
     include: {
       chapters: { where: { NOT: { content: "" } }, orderBy: { number: "asc" }, select: { number: true, title: true, content: true } },
       marketingKits: { orderBy: { createdAt: "desc" }, take: 1 },
+      illustrations: { where: { NOT: { placement: "none" }, currentFileId: { not: null } }, orderBy: { order: "asc" }, select: { chapterId: true, placement: true, currentFileId: true } },
     },
   });
   const settings = readSettings(book.settings);
@@ -51,6 +55,7 @@ export async function publishingFingerprint(bookId: string) {
         c: book.coverFileId,
         b: backCoverBlurb(book, settings, kit),
         ch: book.chapters,
+        il: book.illustrations,
       }),
     )
     .digest("hex");
@@ -67,6 +72,28 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
   const settings = readSettings(book.settings);
   const kit = book.marketingKits[0]?.data as MarketingKitData | undefined;
 
+  // Placed illustrations (current version of each), grouped by chapter
+  const placed = await db.illustration.findMany({
+    where: { bookId, chapterId: { not: null }, NOT: { placement: "none" }, currentFileId: { not: null } },
+    orderBy: { order: "asc" },
+  });
+  const pictures = new Map<string, BookPicture[]>();
+  for (const ill of placed) {
+    const file = await db.bookFile.findUnique({ where: { id: ill.currentFileId! } });
+    if (!file) continue;
+    const meta = (file.meta ?? {}) as { width?: number; height?: number };
+    const list = pictures.get(ill.chapterId!) ?? [];
+    list.push({
+      id: ill.id,
+      placement: ill.placement === "full_page_before" ? "full_page_before" : "after_title",
+      data: await readStoredFile(file.storageKey),
+      mime: file.mime,
+      width: meta.width ?? 1600,
+      height: meta.height ?? 2400,
+    });
+    pictures.set(ill.chapterId!, list);
+  }
+
   let cover: BookContent["cover"];
   if (book.coverFileId) {
     const file = await db.bookFile.findUnique({ where: { id: book.coverFileId } });
@@ -79,7 +106,7 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     subtitle: book.subtitle,
     author: book.authorName,
     settings,
-    chapters: book.chapters.map((c) => ({ number: c.number, title: c.title, content: c.content })),
+    chapters: book.chapters.map((c) => ({ number: c.number, title: c.title, content: c.content, pictures: pictures.get(c.id) ?? [] })),
     blurb: stripMarkdown(backCoverBlurb(book, settings, kit)),
     cover,
   };

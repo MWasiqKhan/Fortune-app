@@ -130,13 +130,54 @@ model Book {
   storyBible       Json? // characters, places, key facts, tone, point of view (see src/lib/story-bible.ts)
   continuityReport Json? // latest "Check continuity" result (see src/lib/services/continuity.ts)
 
-  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  chapters      Chapter[]
-  jobs          Job[]
-  marketingKits MarketingKit[]
-  files         BookFile[]
+  illustrationStyle String? // art style used for EVERY illustration of this book (ILLUSTRATION_STYLES in config)
+
+  user                   User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chapters               Chapter[]
+  jobs                   Job[]
+  marketingKits          MarketingKit[]
+  files                  BookFile[]
+  illustrations          Illustration[]
+  illustrationCharacters IllustrationCharacter[]
 
   @@index([userId])
+}
+
+// A main character's fixed look for illustrations: a written description + a reference image,
+// so the same character looks the same in every picture.
+model IllustrationCharacter {
+  id          String   @id @default(cuid())
+  bookId      String
+  name        String
+  description String   @default("") // visual: species/age, hair/fur colour, clothes, colours
+  refFileId   String? // reference image (a BookFile of kind "character_ref")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([bookId])
+}
+
+// One picture in the book (a scene). Every generated version is a BookFile of kind "illustration"
+// with meta.illustrationId; `currentFileId` is the version that is used in the book.
+model Illustration {
+  id            String   @id @default(cuid())
+  bookId        String
+  chapterId     String?
+  order         Int      @default(0)
+  title         String   @default("")
+  description   String   @default("") // what the picture shows (the author can edit it)
+  characterIds  String[] @default([]) // IllustrationCharacter ids that appear (their references are used)
+  placement     String   @default("after_title") // after_title | full_page_before | none
+  currentFileId String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  chapter Chapter? @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+
+  @@index([bookId])
 }
 
 model Chapter {
@@ -151,9 +192,10 @@ model Chapter {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  book     Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  files    BookFile[]
-  versions ChapterVersion[]
+  book          Book             @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  files         BookFile[]
+  versions      ChapterVersion[]
+  illustrations Illustration[]
 
   @@unique([bookId, number])
 }

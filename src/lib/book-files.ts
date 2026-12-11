@@ -3,7 +3,16 @@ import type { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { deleteStoredFile, saveFile } from "./storage";
 
-export type FileKind = "cover_art" | "cover_front" | "epub" | "interior_pdf" | "print_cover_pdf" | "audio_chapter";
+export type FileKind =
+  | "cover_art"
+  | "cover_front"
+  | "epub"
+  | "interior_pdf"
+  | "print_cover_pdf"
+  | "audio_chapter"
+  | "illustration" // a version of a scene picture (meta.illustrationId)
+  | "character_ref" // a character reference image (meta.characterId)
+  | "illustration_print"; // 300 DPI PNG of a scene picture, made on request
 
 const EXT: Record<string, string> = {
   "image/png": "png",

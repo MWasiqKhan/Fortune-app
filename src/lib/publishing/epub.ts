@@ -30,7 +30,11 @@ p.break { text-align: center; text-indent: 0; margin: 1em 0; }
 nav ol { list-style: none; padding: 0; }
 nav li { margin: 0.4em 0; }
 .cover { margin: 0; padding: 0; text-align: center; }
-.cover img { max-width: 100%; max-height: 100%; }`;
+.cover img { max-width: 100%; max-height: 100%; }
+.illus { text-align: center; margin: 1em 0 1.5em; }
+.illus img { max-width: 100%; max-height: 40vh; }
+.illus-full { text-align: center; page-break-after: always; margin: 0; }
+.illus-full img { max-width: 100%; max-height: 95vh; }`;
 
 function proseHtml(text: string) {
   let first = true;
@@ -102,16 +106,30 @@ export async function buildEpub(book: BookContent): Promise<Uint8Array> {
 
   // Navigation (table of contents) — placed after the front matter
   const navIndex = items.length;
-  book.chapters.forEach((ch) =>
+  book.chapters.forEach((ch) => {
+    // Illustrations: image files + where they go (full page before the chapter, or under the title)
+    const img = (p: (typeof ch.pictures)[number], i: number) => {
+      const ext = p.mime === "image/png" ? "png" : "jpg";
+      const href = `images/ch${ch.number}-${i + 1}.${ext}`;
+      zip.file(`OEBPS/${href}`, p.data);
+      items.push({ id: `img-ch${ch.number}-${i + 1}`, href, type: p.mime, inSpine: false });
+      return `<div class="${p.placement === "full_page_before" ? "illus-full" : "illus"}"><img src="${href}" alt=""/></div>`;
+    };
+    const tags = ch.pictures.map((p, i) => ({ placement: p.placement, html: img(p, i) }));
+    const before = tags.filter((t) => t.placement === "full_page_before").map((t) => t.html).join("\n");
+    const under = tags.filter((t) => t.placement === "after_title").map((t) => t.html).join("\n");
     add(
       `ch${ch.number}`,
       `chapter-${ch.number}.xhtml`,
-      page(ch.title, `<p class="chapter-no">CHAPTER ${ch.number}</p>\n<h1 style="page-break-before: avoid; margin-top: 0.3em">${esc(ch.title)}</h1>\n${proseHtml(ch.content)}`),
+      page(
+        ch.title,
+        `${before}<p class="chapter-no">CHAPTER ${ch.number}</p>\n<h1 style="page-break-before: avoid; margin-top: 0.3em">${esc(ch.title)}</h1>\n${under}\n${proseHtml(ch.content)}`,
+      ),
       "application/xhtml+xml",
       true,
       `${ch.number}. ${ch.title}`,
-    ),
-  );
+    );
+  });
   if (s.acknowledgements.trim()) add("ack", "acknowledgements.xhtml", page("Acknowledgements", `<h2>Acknowledgements</h2>\n${proseHtml(s.acknowledgements)}`), "application/xhtml+xml", true, "Acknowledgements");
   if (s.aboutAuthor.trim()) add("about", "about.xhtml", page("About the Author", `<h2>About the Author</h2>\n${proseHtml(s.aboutAuthor)}`), "application/xhtml+xml", true, "About the Author");
 

@@ -2,7 +2,7 @@ import "server-only";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { BOOK_FONTS, TRIM_SIZES } from "../config";
-import { toParagraphs, type BookContent } from "./content";
+import { toParagraphs, type BookContent, type BookPicture } from "./content";
 
 const IN = 72; // PDF points per inch
 
@@ -119,7 +119,23 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
   const chapterStart: number[] = [];
   const firstBodyPage = pageCount(); // page numbers are shown from here on
   const lineGap = s.fontSize * 0.35;
+  const textHeight = H - margins.top - margins.bottom;
+  /** Draw a picture centred inside the box, keeping its shape. Returns the drawn height. */
+  const picture = (p: BookPicture, top: number, maxW: number, maxH: number) => {
+    const scale = Math.min(maxW / p.width, maxH / p.height);
+    const w = p.width * scale;
+    const h = p.height * scale;
+    doc.image(Buffer.from(p.data), margins.left + (textWidth - w) / 2, top, { width: w, height: h });
+    return h;
+  };
   for (const ch of book.chapters) {
+    // Full-page illustrations come on their own page(s) just before the chapter (on the left when chapters start on the right)
+    for (const p of ch.pictures.filter((x) => x.placement === "full_page_before")) {
+      if (s.chaptersStartRight && pageCount() % 2 === 0) newPage(false); // so the picture lands on a left page
+      newPage(false);
+      const h = Math.min(textHeight, (p.height / p.width) * textWidth);
+      picture(p, margins.top + (textHeight - h) / 2, textWidth, textHeight);
+    }
     if (s.chaptersStartRight) newRightPage();
     else newPage();
     chapterStart.push(pageCount() - 1);
@@ -129,6 +145,11 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
     doc.moveDown(0.5).font("bold").fontSize(Math.min(22, s.fontSize * 1.9)).fillColor("black");
     center(ch.title);
     doc.moveDown(2);
+    // Pictures under the chapter title
+    for (const p of ch.pictures.filter((x) => x.placement === "after_title")) {
+      const h = picture(p, doc.y, textWidth, H * 0.35);
+      doc.y += h + s.fontSize * 1.5;
+    }
     doc.font("body").fontSize(s.fontSize);
     let first = true;
     for (const para of toParagraphs(ch.content)) {

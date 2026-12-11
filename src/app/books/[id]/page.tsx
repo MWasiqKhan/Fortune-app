@@ -23,7 +23,7 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
     include: {
       chapters: { orderBy: { number: "asc" } },
       files: { where: { kind: { in: ["epub", "audio_chapter"] } }, select: { kind: true } },
-      _count: { select: { marketingKits: true } },
+      _count: { select: { marketingKits: true, illustrations: true } },
     },
   });
   if (!book) notFound();
@@ -69,6 +69,13 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
       hint: book._count.marketingKits ? "Kit ready" : "Blurb, keywords, posts, emails",
       href: `${base}/marketing`,
       done: book._count.marketingKits > 0,
+    },
+    {
+      title: "Illustrations",
+      hint: book._count.illustrations ? `${book._count.illustrations} pictures` : "Pictures with characters that stay the same",
+      href: `${base}/illustrations`,
+      done: book._count.illustrations > 0,
+      optional: true,
     },
     {
       title: "Audiobook",

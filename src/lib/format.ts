@@ -20,6 +20,10 @@ const JOB_LABELS: Record<string, string> = {
   "design.cover": "Cover artwork",
   "audiobook.chapter": "Audiobook chapter",
   "audiobook.preview": "Voice sample",
+  "illustration.draft": "Illustration (draft)",
+  "illustration.final": "Illustration",
+  "illustration.character": "Character reference",
+  "illustration.scenes": "Scene ideas",
 };
 export const jobLabel = (type: string) => JOB_LABELS[type] ?? type;
 

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { bookInput, getOwnedBook } from "@/lib/services/ghostwriting";
 import { readSettings, settingsInput } from "@/lib/book-settings";
 import { storyBibleSchema } from "@/lib/story-bible";
+import { ILLUSTRATION_STYLES, type IllustrationStyleId } from "@/lib/config";
 
 export const GET = route(async (_req: Request, ctx: RouteContext<"/api/books/[id]">) => {
   const user = await requireUser();
@@ -29,6 +30,8 @@ const patchInput = bookInput.partial().extend({
   settings: settingsInput.optional(),
   // The author edits the Story Bible on the book page (names, places, facts)
   storyBible: storyBibleSchema.optional(),
+  // Art style used for every illustration of this book
+  illustrationStyle: z.enum(ILLUSTRATION_STYLES.map((s) => s.id) as [IllustrationStyleId, ...IllustrationStyleId[]]).optional(),
 });
 
 export const PATCH = route(async (req: Request, ctx: RouteContext<"/api/books/[id]">) => {
