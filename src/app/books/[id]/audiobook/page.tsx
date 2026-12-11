@@ -38,7 +38,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="h1 mt-2">Audiobook</h1>
+        <h1 className="h1">Audiobook</h1>
         <p className="muted">
           An AI narrator reads each chapter and you get one MP3 per chapter. {CREDIT_COSTS["audiobook.per1000Chars"]} credits per 1,000 characters (at
           least {CREDIT_COSTS["audiobook.minPerChapter"]} per chapter) — you see the exact price before you start.
@@ -60,7 +60,7 @@ export default async function AudiobookPage({ params }: PageProps<"/books/[id]/a
       )}
 
       <section className="card space-y-2 text-sm">
-        <h2 className="font-serif text-lg font-bold">Where can I publish an AI-narrated audiobook?</h2>
+        <h2 className="font-serif text-[20px] font-semibold">Where can I publish an AI-narrated audiobook?</h2>
         <p className="text-ink-soft">Rules change often — check each store&apos;s current policy before uploading.</p>
         <ul className="list-disc space-y-1 pl-5">
           <li>

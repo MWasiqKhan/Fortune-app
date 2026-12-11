@@ -38,7 +38,7 @@ export default async function IllustrationsPage({ params }: PageProps<"/books/[i
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <h1 className="h1 mt-2">Illustrations</h1>
+        <h1 className="h1">Illustrations</h1>
         <p className="muted">
           Pick one art style, give your main characters a fixed look, then make one picture per chapter. Characters look the same in every picture
           because their reference images are used each time. Placed pictures go into your ebook and print book.

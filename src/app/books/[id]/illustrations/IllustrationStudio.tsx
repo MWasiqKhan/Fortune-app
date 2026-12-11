@@ -71,26 +71,34 @@ export function IllustrationStudio(props: {
     <div className="space-y-6">
       {/* 1. Style */}
       <section className="card space-y-3">
-        <h2 className="font-serif text-lg font-bold">1. Art style for the whole book</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">1</span>
+          Art style for the whole book
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Art style">
           {props.styles.map((s) => (
             <button
               key={s.id}
+              role="radio"
+              aria-checked={style === s.id}
               onClick={() => setStyle(s.id)}
-              className={`rounded-xl border p-3 text-left text-sm font-semibold ${style === s.id ? "border-gold bg-gold-soft" : "border-line bg-white"}`}
+              className={`flex min-h-14 items-center gap-3 rounded-[14px] border p-3 text-left text-[15px] font-semibold text-ink transition-colors ${style === s.id ? "border-gold-soft-border bg-gold-soft" : "border-border bg-surface hover:bg-surface-soft"}`}
             >
-              🎨 {s.label}
+              <span aria-hidden className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${style === s.id ? "border-ink" : "border-border-strong"}`}>
+                {style === s.id && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+              </span>
+              {s.label}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button className="btn-primary py-2" disabled={styleSaved || busy !== null} onClick={() => run("style", () => api(`/api/books/${props.bookId}`, { illustrationStyle: style }, "PATCH"))}>
+          <button className="btn-primary" disabled={styleSaved || busy !== null} onClick={() => run("style", () => api(`/api/books/${props.bookId}`, { illustrationStyle: style }, "PATCH"))}>
             {props.style ? "Save style" : "Use this style"}
           </button>
           {props.style && !styleSaved && props.scenes.some((s) => s.currentFileId) && (
-            <span className="text-xs text-ink-soft">New pictures will use the new style; redo older ones so the book looks the same.</span>
+            <span className="text-[13px] text-text-muted">New pictures will use the new style; redo older ones so the book looks the same.</span>
           )}
-          {!props.style && <span className="text-xs text-ink-soft">Choose once — every picture of this book uses it.</span>}
+          {!props.style && <span className="text-[13px] text-text-muted">Choose once — every picture of this book uses it.</span>}
         </div>
         {errorFor("style")}
       </section>
@@ -98,7 +106,10 @@ export function IllustrationStudio(props: {
       {/* 2. Characters */}
       <section className="card space-y-3">
         <div>
-          <h2 className="font-serif text-lg font-bold">2. Main characters</h2>
+          <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">2</span>
+          Main characters
+        </h2>
           <p className="muted">
             Each main character gets a fixed look (written description) and a reference picture. They are used in every scene, so the character always
             looks the same. Reference picture: {props.costs.character} credits, or upload your own for free.
@@ -139,7 +150,10 @@ export function IllustrationStudio(props: {
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif text-lg font-bold">3. Pictures</h2>
+            <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">3</span>
+          Pictures
+        </h2>
             <p className="muted">
               One picture per chapter (add more for picture books). Draft {props.costs.draft} credits · Final quality {props.costs.final} credits. Every
               version is kept.
@@ -147,13 +161,13 @@ export function IllustrationStudio(props: {
           </div>
           <div className="flex flex-wrap gap-2">
             <button
-              className="btn-gold py-2"
+              className="btn-primary"
               disabled={busy !== null || !props.chapters.some((c) => c.written)}
               onClick={() => run("suggest", () => api(`/api/books/${props.bookId}/illustrations`, { action: "suggestScenes" }))}
             >
-              {busy === "suggest" ? "Reading your chapters…" : `✨ Suggest a scene per chapter · ${props.costs.scenes} cr`}
+              {busy === "suggest" ? "Reading your chapters…" : `Suggest a scene per chapter · ${props.costs.scenes} cr`}
             </button>
-            <button className="btn-outline py-2" disabled={busy !== null} onClick={() => run("suggest", () => api(`/api/books/${props.bookId}/illustrations`, { action: "addScene" }))}>
+            <button className="btn-secondary" disabled={busy !== null} onClick={() => run("suggest", () => api(`/api/books/${props.bookId}/illustrations`, { action: "addScene" }))}>
               + Add picture
             </button>
           </div>
@@ -178,13 +192,13 @@ function CharacterCard({ c, cost, busy, run, errorFor }: { c: Character; cost: n
   const dirty = name !== c.name || description !== c.description;
   const key = `char-${c.id}`;
   return (
-    <div className="flex gap-3 rounded-xl border border-line p-3">
+    <div className="flex gap-3 rounded-[14px] border border-border p-4">
       <div className="w-28 shrink-0">
         {c.refUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.refUrl} alt={c.name} className="aspect-square w-full rounded-lg border border-line object-cover" />
         ) : (
-          <div className="grid aspect-square w-full place-items-center rounded-lg bg-paper text-center text-xs text-ink-soft">No reference yet</div>
+          <div className="grid aspect-square w-full place-items-center rounded-[10px] bg-surface-soft text-center text-[13px] text-text-muted">No reference yet</div>
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
@@ -197,7 +211,7 @@ function CharacterCard({ c, cost, busy, run, errorFor }: { c: Character; cost: n
             </button>
           )}
           <button className="btn-outline px-3 py-1.5 text-xs" disabled={busy !== null || dirty || !description.trim()} onClick={() => run(key, () => api(`/api/illustrations/characters/${c.id}`, {}))}>
-            {busy === key ? "Drawing… up to a minute" : `${c.refUrl ? "↻ Redo" : "Make"} reference · ${cost} cr`}
+            {busy === key ? "Drawing… up to a minute" : `${c.refUrl ? "Redo" : "Make"} reference · ${cost} cr`}
           </button>
           <label className="btn-outline cursor-pointer px-3 py-1.5 text-xs">
             Upload my own
@@ -259,7 +273,7 @@ function SceneCard({
     });
 
   return (
-    <div className="grid gap-4 rounded-xl border border-line p-3 md:grid-cols-[220px_1fr]">
+    <div className="grid gap-4 rounded-[14px] border border-border p-4 md:grid-cols-[220px_1fr]">
       <div className="space-y-2">
         {s.currentFileId ? (
           <a href={fileUrl(s.currentFileId)} target="_blank" rel="noreferrer">
@@ -267,13 +281,13 @@ function SceneCard({
             <img src={fileUrl(s.currentFileId)} alt={s.title} className="w-full rounded-lg border border-line" />
           </a>
         ) : (
-          <div className="grid aspect-[2/3] w-full place-items-center rounded-lg bg-paper p-3 text-center text-xs text-ink-soft">
+          <div className="grid aspect-[2/3] w-full place-items-center rounded-[10px] bg-surface-soft p-3 text-center text-[13px] text-text-muted">
             {busy === key ? "Designing… this can take up to a minute" : "No picture yet"}
           </div>
         )}
         {s.versions.length > 1 && (
           <div>
-            <p className="text-xs text-ink-soft">Versions — click to use one:</p>
+            <p className="text-[13px] text-text-muted">Versions — click to use one:</p>
             <div className="mt-1 flex flex-wrap gap-1">
               {s.versions.map((v) => (
                 <button
@@ -341,7 +355,7 @@ function SceneCard({
                   onChange={(e) => setCharacterIds((ids) => (e.target.checked ? [...ids, c.id] : ids.filter((x) => x !== c.id)))}
                 />
                 {c.name}
-                {!c.refUrl && <span className="text-xs text-ink-soft">(no reference)</span>}
+                {!c.refUrl && <span className="text-[13px] text-text-muted">(no reference)</span>}
               </label>
             ))}
           </div>
@@ -353,10 +367,10 @@ function SceneCard({
             </button>
           )}
           <button className="btn-outline px-3 py-1.5 text-sm" disabled={busy !== null || !description.trim() || !props.style} onClick={() => generate("draft")}>
-            {s.currentFileId ? "↻ Redo" : "Make"} draft · {props.costs.draft} cr
+            {s.currentFileId ? "Redo" : "Make"} draft · {props.costs.draft} cr
           </button>
           <button className="btn-gold px-3 py-1.5 text-sm" disabled={busy !== null || !description.trim() || !props.style} onClick={() => generate("final")}>
-            {busy === key ? "Designing… up to a minute" : `${s.currentFileId ? "↻ Redo" : "Make"} final · ${props.costs.final} cr`}
+            {busy === key ? "Designing… up to a minute" : `${s.currentFileId ? "Redo" : "Make"} final · ${props.costs.final} cr`}
           </button>
           <ConfirmButton label="Delete picture" confirmLabel="Delete with all versions" disabled={busy !== null} onConfirm={() => run(key, () => api(`/api/illustrations/${s.id}`, undefined, "DELETE"))} />
         </div>

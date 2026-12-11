@@ -313,7 +313,7 @@ export function CoverStudio(props: {
       const res = await fetch(`/api/books/${props.bookId}/cover`, { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Save failed");
-      setNotice("Cover saved ✓ — it will be used in your ebook, paperback and audiobook.");
+      setNotice("Cover saved — it will be used in your ebook, paperback and audiobook.");
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -327,7 +327,7 @@ export function CoverStudio(props: {
     setError("");
     try {
       await api(`/api/books/${props.bookId}`, { settings: { coverColor: back.coverColor, coverTextColor: back.coverTextColor, backCoverText: back.backCoverText } }, "PATCH");
-      setNotice("Back cover saved ✓");
+      setNotice("Back cover saved");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -338,10 +338,10 @@ export function CoverStudio(props: {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
       <div className="space-y-6 lg:order-2">
-        <div className="card p-3 lg:sticky lg:top-20">
-          <canvas ref={canvasRef} width={W} height={H} className="w-full rounded-lg shadow-lg" style={{ aspectRatio: "1 / 1.6" }} />
+        <div className="card p-4 lg:sticky lg:top-6">
+          <canvas ref={canvasRef} width={W} height={H} className="w-full rounded-[6px] shadow-book" style={{ aspectRatio: "1 / 1.6" }} />
           <button className="btn-gold mt-3 w-full" onClick={saveCover} disabled={busy !== ""}>
-            {busy === "save" ? "Saving…" : "💾 Save this cover (free)"}
+            {busy === "save" ? "Saving…" : "Save this cover (free)"}
           </button>
           {props.currentCoverUrl && <p className="mt-2 text-center text-xs text-ink-soft">A cover is already saved — saving again replaces it.</p>}
           {notice && (
@@ -356,7 +356,10 @@ export function CoverStudio(props: {
 
       <div className="space-y-6 lg:order-1">
         <section className="card space-y-3">
-          <h2 className="font-serif text-lg font-bold">1. Title & author</h2>
+          <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">1</span>
+            Title & author
+          </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label className="label">Title</label>
@@ -382,10 +385,13 @@ export function CoverStudio(props: {
         </section>
 
         <section className="card space-y-4">
-          <h2 className="font-serif text-lg font-bold">2. Cover picture</h2>
+          <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">2</span>
+            Cover picture
+          </h2>
 
           <div className="rounded-xl border-2 border-gold/40 bg-gold-soft/30 p-3">
-            <p className="text-sm font-semibold">✨ Design with AI · {props.aiCost} credits</p>
+            <p className="text-sm font-semibold">Design with AI · {props.aiCost} credits</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <label className={`cursor-pointer rounded-lg border p-2 text-sm ${aiMode === "full" ? "border-gold bg-white" : "border-line"}`}>
                 <input type="radio" className="mr-1" checked={aiMode === "full"} onChange={() => setAiMode("full")} />
@@ -425,8 +431,8 @@ export function CoverStudio(props: {
                 <input value={palette} onChange={(e) => setPalette(e.target.value)} maxLength={200} className="input" placeholder="Colours, e.g. teal, coral and cream" />
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <button type="button" className="btn-outline py-1.5" onClick={showPrompt} disabled={busy !== "" || promptLoading}>
-                  {promptLoading ? "Building prompt…" : customPrompt ? "↻ Rebuild prompt" : "Show the prompt (free)"}
+                <button type="button" className="btn-secondary btn-sm" onClick={showPrompt} disabled={busy !== "" || promptLoading}>
+                  {promptLoading ? "Building prompt…" : customPrompt ? "Rebuild prompt" : "Show the prompt (free)"}
                 </button>
                 {customPrompt && (
                   <button type="button" className="text-xs underline" onClick={() => setCustomPrompt("")}>
@@ -479,8 +485,8 @@ export function CoverStudio(props: {
           )}
 
           <div className="rounded-xl border border-line p-3">
-            <p className="text-sm font-semibold">🖼️ Or upload your own picture (free)</p>
-            <p className="mt-1 rounded-lg bg-gold-soft px-2 py-1.5 text-xs">💡 Use a picture with <b>no text on it</b> — we add your title and name in step 3.</p>
+            <p className="text-sm font-semibold">Or upload your own picture (free)</p>
+            <p className="mt-1 rounded-[10px] bg-info-bg px-3 py-2 text-[13px] text-info">Use a picture with <b>no text on it</b> — we add your title and name in step 3.</p>
             <p className="mt-1 text-xs text-ink-soft">PNG, JPG or WEBP, max 4 MB. Portrait pictures work best. Only use images you have the rights to.</p>
             <input
               type="file"
@@ -505,7 +511,10 @@ export function CoverStudio(props: {
         </section>
 
         <section className="card space-y-4">
-          <h2 className="font-serif text-lg font-bold">3. Text on the cover</h2>
+          <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">3</span>
+            Text on the cover
+          </h2>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={overlay} onChange={(e) => setOverlay(e.target.checked)} />
             Write the title & author on top with our editor
@@ -545,7 +554,10 @@ export function CoverStudio(props: {
         </section>
 
         <section className="card space-y-3">
-          <h2 className="font-serif text-lg font-bold">4. Paperback back cover</h2>
+          <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+            <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">4</span>
+            Paperback back cover
+          </h2>
           <p className="muted">The printed paperback also has a back and a spine. The front is the cover above.</p>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 text-sm">
@@ -554,8 +566,8 @@ export function CoverStudio(props: {
             <label className="flex items-center gap-2 text-sm">
               Text <input type="color" value={back.coverTextColor} onChange={(e) => setBack({ ...back, coverTextColor: e.target.value })} />
             </label>
-            <button type="button" className="btn-outline py-1.5 text-sm" onClick={matchCoverColours}>
-              🎨 Match colours to my cover
+            <button type="button" className="btn-secondary btn-sm" onClick={matchCoverColours}>
+              Match colours to my cover
             </button>
           </div>
           <div>

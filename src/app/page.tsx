@@ -15,7 +15,7 @@ export default async function Home() {
       <section className="mx-auto max-w-3xl pt-4 text-center sm:pt-10">
         <p className="font-serif text-3xl font-bold sm:text-4xl">{APP_NAME}</p>
         <p className="mt-1 text-sm tracking-wide text-ink-soft italic">{APP_TAGLINE}</p>
-        <span className="badge mt-5 bg-gold-soft text-ink">✦ {SIGNUP_BONUS_CREDITS} free credits when you sign up</span>
+        <span className="badge mt-5 bg-gold-soft text-ink">{SIGNUP_BONUS_CREDITS} free credits when you sign up</span>
         <h1 className="mt-5 font-serif text-4xl leading-tight font-bold sm:text-6xl">
           Write, publish & market your book <span className="text-gold-text">with AI</span>
         </h1>

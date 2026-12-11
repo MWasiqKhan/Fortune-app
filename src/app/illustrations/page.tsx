@@ -33,7 +33,7 @@ export default async function IllustrationsHome() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {books.map((b) => (
             <Link key={b.id} href={`/books/${b.id}/illustrations`} className="card hover:border-gold">
-              <p className="font-serif text-lg font-bold">{b.title}</p>
+              <p className="font-serif text-[20px] font-semibold">{b.title}</p>
               <p className="muted">
                 {b.illustrationStyle ? illustrationStyle(b.illustrationStyle).label : "No style chosen yet"} · {b._count.illustrationCharacters} characters ·{" "}
                 {b._count.illustrations} pictures

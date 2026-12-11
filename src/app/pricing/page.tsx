@@ -23,11 +23,11 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
         <p className="mt-2 muted">Monthly plans refill every billing period. Top-up credits never expire.</p>
         <p className="mx-auto mt-3 max-w-md rounded-lg bg-gold-soft px-3 py-2 text-xs">
           {fake && !canUseSimulatedPayments(user) ? (
-            <>💳 Payments are coming soon. Every new account gets {SIGNUP_BONUS_CREDITS} free credits to try the services.</>
+            <>Payments are coming soon. Every new account gets {SIGNUP_BONUS_CREDITS} free credits to try the services.</>
           ) : fake ? (
-            <>🧪 Testing mode — payments are simulated. Click <b>Buy</b> and the credits are added instantly. No card, no money.</>
+            <>Testing mode — payments are simulated. Click <b>Buy</b> and the credits are added instantly. No card, no money.</>
           ) : (
-            <>🧪 Testing mode — no real money is charged. Pay with card <b>4242 4242 4242 4242</b>, any future date, any CVC.</>
+            <>Testing mode — no real money is charged. Pay with card <b>4242 4242 4242 4242</b>, any future date, any CVC.</>
           )}
         </p>
         {checkout === "cancelled" && <p className="mt-3 text-sm text-ink-soft">Checkout cancelled — nothing was charged.</p>}
@@ -49,7 +49,7 @@ export default async function PricingPage({ searchParams }: PageProps<"/pricing"
               </p>
               <ul className="mt-4 flex-1 space-y-2 text-sm text-ink-soft">
                 {p.features.map((f) => (
-                  <li key={f}>✓ {f}</li>
+                  <li key={f}>{f}</li>
                 ))}
               </ul>
               <div className="mt-5">

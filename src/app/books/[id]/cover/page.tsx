@@ -23,7 +23,7 @@ export default async function CoverPage({ params }: PageProps<"/books/[id]/cover
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="h1 mt-2">Cover studio</h1>
+        <h1 className="h1">Cover studio</h1>
         <p className="muted">Pick artwork (AI or your own picture), add your title and name, then save. Used for the ebook, the paperback and the audiobook.</p>
       </div>
       <CoverStudio

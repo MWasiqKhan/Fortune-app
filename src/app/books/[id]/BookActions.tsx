@@ -55,7 +55,7 @@ export function OutlineButton({
       <div className="flex items-center gap-2">
         <label className="text-sm text-ink-soft" htmlFor="count">{unit.Many}</label>
         <input id="count" type="number" min={min} max={max} value={count} onChange={(e) => setCount(Number(e.target.value))} className="input w-20" />
-        <button className={hasChapters ? "btn-outline" : "btn-gold"} onClick={run} disabled={loading}>
+        <button className={hasChapters ? "btn-outline" : "btn-primary"} onClick={run} disabled={loading}>
           {loading ? "Writing outline…" : `${hasChapters ? "New outline" : "Generate outline"} · ${cost} cr`}
         </button>
       </div>
@@ -134,7 +134,7 @@ export function BookBasicsForm(props: {
         </select>
       </div>
       <div className="flex items-center gap-2">
-        <button className="btn-primary py-2" onClick={save} disabled={!dirty || saving || !audience}>
+        <button className="btn-primary" onClick={save} disabled={!dirty || saving || !audience}>
           {saving ? "Saving…" : "Save"}
         </button>
         {msg && <span className="text-xs text-ink-soft">{msg}</span>}

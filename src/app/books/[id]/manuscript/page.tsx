@@ -18,7 +18,7 @@ export default async function ManuscriptPage({ params }: PageProps<"/books/[id]/
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="h1 mt-2">Manuscript & format</h1>
+        <h1 className="h1">Manuscript & format</h1>
         <p className="muted">
           A manuscript is your chapters plus the pages around them (title page, copyright, dedication, about the author) in the size and font of a real
           book. Fill this in once — the publishing files are built from it.
@@ -26,19 +26,19 @@ export default async function ManuscriptPage({ params }: PageProps<"/books/[id]/
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="card py-4">
-          <p className="text-xs text-ink-soft">Chapters written</p>
-          <p className="text-2xl font-bold">
+        <div className="card py-5">
+          <p className="eyebrow">Chapters written</p>
+          <p className="mt-1 font-serif text-[28px] leading-none font-semibold text-ink">
             {written} / {book.chapters.length}
           </p>
         </div>
-        <div className="card py-4">
-          <p className="text-xs text-ink-soft">Total words</p>
-          <p className="text-2xl font-bold">{fmtNum(words)}</p>
+        <div className="card py-5">
+          <p className="eyebrow">Total words</p>
+          <p className="mt-1 font-serif text-[28px] leading-none font-semibold text-ink">{fmtNum(words)}</p>
         </div>
-        <div className="card py-4">
-          <p className="text-xs text-ink-soft">Reading time</p>
-          <p className="text-2xl font-bold">≈ {Math.max(1, Math.round(words / 250))} min</p>
+        <div className="card py-5">
+          <p className="eyebrow">Reading time</p>
+          <p className="mt-1 font-serif text-[28px] leading-none font-semibold text-ink">≈ {Math.max(1, Math.round(words / 250))} min</p>
         </div>
       </div>
 

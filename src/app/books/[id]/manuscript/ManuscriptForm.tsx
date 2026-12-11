@@ -61,7 +61,10 @@ export function ManuscriptForm(props: {
   return (
     <div className="space-y-6">
       <section className="card space-y-4">
-        <h2 className="font-serif text-lg font-bold">1. Title & author</h2>
+        <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">1</span>
+          Title & author
+        </h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label">Book title</label>
@@ -91,7 +94,10 @@ export function ManuscriptForm(props: {
       </section>
 
       <section className="card space-y-4">
-        <h2 className="font-serif text-lg font-bold">2. Front & back pages</h2>
+        <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">2</span>
+          Front & back pages
+        </h2>
         {text("dedication", "Dedication (optional)", 2, "For my mother, who taught me to read.")}
         {text("epigraph", "Epigraph / opening quote (optional)", 2, "“Not all those who wander are lost.” — J.R.R. Tolkien")}
         {text("acknowledgements", "Acknowledgements (optional)", 3, "Thank you to…")}
@@ -99,7 +105,10 @@ export function ManuscriptForm(props: {
       </section>
 
       <section className="card space-y-4">
-        <h2 className="font-serif text-lg font-bold">3. Book format (print & ebook)</h2>
+        <h2 className="flex items-center gap-3 font-serif text-[20px] font-semibold">
+          <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink font-sans text-[14px] font-semibold text-white">3</span>
+          Book format (print & ebook)
+        </h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="label">Paperback size</label>
@@ -127,7 +136,7 @@ export function ManuscriptForm(props: {
           <input type="checkbox" checked={s.chaptersStartRight} onChange={(e) => set("chaptersStartRight", e.target.checked)} /> Start every chapter on a right-hand page
           (traditional for printed books)
         </label>
-        <p className={`rounded-lg p-3 text-sm ${pages < 24 ? "bg-danger-bg text-danger" : "bg-paper"}`}>
+        <p className={`rounded-[10px] p-3 text-[14px] ${pages < 24 ? "bg-danger-bg text-danger" : "bg-info-bg text-info"}`}>
           Estimated paperback length: <b>≈ {pages} pages</b>.
           {pages < 24 && " Amazon KDP paperbacks need at least 24 pages — write more chapters or choose a smaller size / bigger font. (Ebooks have no minimum.)"}
         </p>
