@@ -3,6 +3,7 @@ import PDFDocument from "pdfkit";
 import { BOOK_FONTS, TRIM_SIZES } from "../config";
 import type { BookContent } from "./content";
 import { collect, fontPath } from "./interior-pdf";
+import { toPrintResolution } from "../ai/image";
 
 const IN = 72;
 const BLEED = 0.125 * IN;
@@ -50,7 +51,9 @@ export async function buildPrintCoverPdf(book: BookContent, pageCount: number): 
   if (book.cover) {
     doc.save();
     doc.rect(frontX, 0, frontW, H).clip();
-    doc.image(Buffer.from(book.cover.data), frontX, 0, { cover: [frontW, H], align: "center", valign: "center" });
+    // Print needs 300 pixels per inch: upscale the front image to the exact front panel size (incl. bleed)
+    const front = await toPrintResolution(book.cover.data, frontW / IN, H / IN);
+    doc.image(Buffer.from(front), frontX, 0, { cover: [frontW, H], align: "center", valign: "center" });
     doc.restore();
   } else {
     doc.fillColor(s.coverTextColor).font("bold").fontSize(30);

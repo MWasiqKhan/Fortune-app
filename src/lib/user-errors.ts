@@ -50,6 +50,8 @@ export function refundReason(err: unknown): string {
   }
   if (err instanceof JobTimeoutError) return "timed out";
   if (err instanceof AppError && (err.code === "IMAGE_LIMIT" || err.code === "DAILY_LIMIT")) return "daily limit reached";
+  if (err instanceof AppError && err.code === "IMAGE_UNAVAILABLE") return "service unavailable";
+  if (err instanceof AppError && err.code === "IMAGE_FAILED") return "unusable image";
   if (err instanceof AppError && err.status === 429) return "service busy";
   return "failed";
 }
@@ -62,6 +64,9 @@ export function errorStatus(err: unknown) {
 
 /** Full technical detail for the Job record + server log. */
 export function technicalDetail(err: unknown): string {
+  // A friendly AppError may wrap the real provider error (e.g. image generation) — keep both for admins
+  if (err instanceof AppError && err.cause) return `${err.code}: ${err.message}
+Caused by: ${technicalDetail(err.cause)}`;
   if (err instanceof AIError) return `[${err.code}${err.provider ? ` ${err.provider}` : ""}] ${err.message}`;
   if (err instanceof Error) return `${err.name}: ${err.message}${err.stack ? `\n${err.stack.split("\n").slice(1, 6).join("\n")}` : ""}`;
   return String(err);

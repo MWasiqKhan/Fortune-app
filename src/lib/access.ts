@@ -35,6 +35,13 @@ export const dailyLimits = () => ({
   globalCredits: intEnv("AI_DAILY_CREDITS_GLOBAL", 20000),
 });
 
+/** Image jobs (covers, illustrations) — limited per user and in total per day. */
+export const isImageJob = (type: string) => type === "design.cover" || type.startsWith("illustration.");
+export const imageCaps = () => ({
+  perUser: intEnv("IMAGE_DAILY_CAP_PER_USER", 20),
+  global: intEnv("IMAGE_DAILY_CAP_GLOBAL", 300),
+});
+
 /** Jobs that call a paid/limited AI service. Building files (publishing.*) is local work and never limited. */
 export const isAIJob = (type: string) => !type.startsWith("publishing.");
 
@@ -64,6 +71,23 @@ export async function checkDailyLimits(tx: Tx, userId: string, type: string, cos
       429,
       "DAILY_LIMIT",
     );
+  }
+
+  // Paid image generation has its own caps (images cost real money per picture)
+  if (isImageJob(type)) {
+    const caps = imageCaps();
+    const imagesToday = { createdAt: { gte: since }, OR: [{ type: "design.cover" }, { type: { startsWith: "illustration." } }] };
+    if ((await tx.job.count({ where: { ...imagesToday, userId } })) >= caps.perUser) {
+      throw new AppError(
+        `You've reached today's limit of ${caps.perUser} image designs. It resets at midnight (UTC). No credits were taken.`,
+        429,
+        "DAILY_LIMIT",
+      );
+    }
+    if ((await tx.job.count({ where: { ...imagesToday, refunded: false } })) >= caps.global) {
+      console.warn(`[limits] global daily image cap reached (${caps.global})`);
+      throw new AppError("Our image studio has reached its capacity for today. Please try again tomorrow — no credits were taken.", 429, "DAILY_LIMIT");
+    }
   }
 
   const all = await tx.job.aggregate({

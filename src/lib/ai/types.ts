@@ -23,9 +23,18 @@ export interface TextProvider {
 }
 
 // Images (book covers, later illustrations) — e.g. OpenAI, Cloudflare Workers AI
-export type ImageRequest = { prompt: string; orientation: "portrait" | "square" | "landscape" };
+export type ImageRequest = {
+  prompt: string;
+  orientation: "portrait" | "square" | "landscape";
+  /** "final" = high quality (default), "draft" = medium quality, faster and cheaper */
+  quality?: "draft" | "final";
+  /** Reference images (e.g. character sheets) so the same character looks the same */
+  references?: { data: Uint8Array; mime: string }[];
+};
 export interface ImageProvider {
   id: string;
+  /** true = free provider with a daily allowance (its 429 means "free limit reached") */
+  free: boolean;
   isConfigured(): boolean;
   generate(req: ImageRequest): Promise<{ data: Uint8Array; mime: string }>;
 }

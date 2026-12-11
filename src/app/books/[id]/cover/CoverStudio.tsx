@@ -96,6 +96,10 @@ export function CoverStudio(props: {
 
   const [style, setStyle] = useState(props.styles[0].id);
   const [extra, setExtra] = useState("");
+  const [mood, setMood] = useState("");
+  const [palette, setPalette] = useState("");
+  const [customPrompt, setCustomPrompt] = useState(""); // "Advanced" — empty = automatic prompt
+  const [promptLoading, setPromptLoading] = useState(false);
   const [busy, setBusy] = useState<"" | "ai" | "upload" | "save" | "back">("");
   const [error, setError] = useState("");
   const titleRef = useRef<HTMLInputElement>(null);
@@ -226,6 +230,29 @@ export function CoverStudio(props: {
     void draw();
   }, [draw]);
 
+  /** "Advanced": build the prompt on the server (free) so the author can read and edit it. */
+  async function showPrompt() {
+    setPromptLoading(true);
+    setAiError("");
+    try {
+      const { prompt } = await api<{ prompt: string }>(`/api/books/${props.bookId}/cover/prompt`, {
+        style,
+        extra,
+        mode: aiMode,
+        title: plainTitle(title),
+        subtitle,
+        author,
+        mood,
+        palette,
+      });
+      setCustomPrompt(prompt);
+    } catch (e) {
+      setAiError((e as Error).message);
+    } finally {
+      setPromptLoading(false);
+    }
+  }
+
   async function generateAI() {
     setBusy("ai");
     setAiError("");
@@ -238,6 +265,9 @@ export function CoverStudio(props: {
         title: plainTitle(title),
         subtitle,
         author,
+        mood,
+        palette,
+        prompt: customPrompt,
       });
       setArt((prev) => [...files.map((f) => ({ ...f, source: "ai" })), ...prev]);
       setArtId(files[0].id);
@@ -388,8 +418,31 @@ export function CoverStudio(props: {
                 {extra.length}/{EXTRA_MAX}
               </p>
             </div>
+            <details className="mt-1 rounded-lg border border-line bg-white p-2 text-sm">
+              <summary className="cursor-pointer font-semibold">Advanced: mood, colours & the exact prompt</summary>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input value={mood} onChange={(e) => setMood(e.target.value)} maxLength={200} className="input" placeholder="Mood & light, e.g. hopeful, golden hour" />
+                <input value={palette} onChange={(e) => setPalette(e.target.value)} maxLength={200} className="input" placeholder="Colours, e.g. teal, coral and cream" />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button type="button" className="btn-outline py-1.5" onClick={showPrompt} disabled={busy !== "" || promptLoading}>
+                  {promptLoading ? "Building prompt…" : customPrompt ? "↻ Rebuild prompt" : "Show the prompt (free)"}
+                </button>
+                {customPrompt && (
+                  <button type="button" className="text-xs underline" onClick={() => setCustomPrompt("")}>
+                    Use the automatic prompt instead
+                  </button>
+                )}
+              </div>
+              {customPrompt && (
+                <>
+                  <textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value.slice(0, 4000))} rows={8} className="input mt-2 font-mono text-xs" />
+                  <p className="mt-1 text-xs text-ink-soft">This exact prompt is used when you click Design. {aiMode === "art" && "Lettering stays forbidden for “Picture only”."}</p>
+                </>
+              )}
+            </details>
             <button className="btn-gold mt-2 w-full sm:w-auto" onClick={generateAI} disabled={busy !== ""}>
-              {busy === "ai" ? "Designing your options… (about 30 sec)" : aiMode === "full" ? "Design my cover (2 options)" : "Paint the picture (2 options)"}
+              {busy === "ai" ? "Designing… this can take up to a minute" : aiMode === "full" ? "Design my cover (2 options)" : "Paint the picture (2 options)"}
             </button>
             {aiError && (
               <div className="mt-2">
