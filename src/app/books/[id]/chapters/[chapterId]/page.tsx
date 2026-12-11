@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { pageUser } from "@/lib/auth";
 import { CREDIT_COSTS, isPictureBook, unitWords } from "@/lib/config";
 import { ChapterEditor } from "./ChapterEditor";
+import { ChevronLeft, ChevronRight, PenLine } from "lucide-react";
 
 export default async function ChapterPage({ params }: PageProps<"/books/[id]/chapters/[chapterId]">) {
   const user = await pageUser();
@@ -17,14 +18,23 @@ export default async function ChapterPage({ params }: PageProps<"/books/[id]/cha
   const next = siblings[idx + 1];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span />
-        <div className="flex gap-2">
-          {chapter.content.trim() && <Link href={`/editing?chapter=${chapter.id}`} className="btn-outline py-1.5">🔍 Edit with AI</Link>}
-          {prev && <Link href={`/books/${id}/chapters/${prev.id}`} className="btn-outline py-1.5">← {isPictureBook(chapter.book) ? "Page" : "Ch."} {prev.number}</Link>}
-          {next && <Link href={`/books/${id}/chapters/${next.id}`} className="btn-outline py-1.5">{isPictureBook(chapter.book) ? "Page" : "Ch."} {next.number} →</Link>}
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {chapter.content.trim() && (
+          <Link href={`/editing?chapter=${chapter.id}`} className="btn-secondary btn-sm">
+            <PenLine size={16} strokeWidth={1.8} aria-hidden /> Edit with AI
+          </Link>
+        )}
+        {prev && (
+          <Link href={`/books/${id}/chapters/${prev.id}`} className="btn-secondary btn-sm" aria-label={`Previous: ${isPictureBook(chapter.book) ? "page" : "chapter"} ${prev.number}`}>
+            <ChevronLeft size={16} strokeWidth={1.8} aria-hidden /> {isPictureBook(chapter.book) ? "Page" : "Ch."} {prev.number}
+          </Link>
+        )}
+        {next && (
+          <Link href={`/books/${id}/chapters/${next.id}`} className="btn-secondary btn-sm" aria-label={`Next: ${isPictureBook(chapter.book) ? "page" : "chapter"} ${next.number}`}>
+            {isPictureBook(chapter.book) ? "Page" : "Ch."} {next.number} <ChevronRight size={16} strokeWidth={1.8} aria-hidden />
+          </Link>
+        )}
       </div>
       <ChapterEditor
         unit={unitWords(chapter.book)}

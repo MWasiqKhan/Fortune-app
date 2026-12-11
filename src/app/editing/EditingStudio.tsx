@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api, downloadPost } from "@/lib/client";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { Copy, Download } from "lucide-react";
+import { FileDrop } from "@/components/ui/FileDrop";
+import { Spinner } from "@/components/ui/Spinner";
 
 type Mode = { id: string; label: string; description: string };
 type ChapterOpt = { id: string; label: string; words: number };
@@ -99,51 +102,72 @@ export function EditingStudio(props: {
     <div className="space-y-6">
       {confirmDialog}
       <div className="card space-y-4">
-        <div className="flex gap-2">
-          <button className={source === "text" ? "btn-primary" : "btn-outline"} onClick={() => setSource("text")}>Paste text</button>
-          <button
-            className={source === "chapter" ? "btn-primary" : "btn-outline"}
-            onClick={() => setSource("chapter")}
-            disabled={props.chapters.length === 0}
-            title={props.chapters.length === 0 ? "Write a chapter first" : ""}
-          >
-            Pick a chapter
-          </button>
+        <div role="tablist" aria-label="What to edit" className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface-soft p-1">
+          {([["text", "Paste or upload text"], ["chapter", "Pick a chapter"]] as const).map(([id, label]) => (
+            <button
+              key={id}
+              role="tab"
+              type="button"
+              aria-selected={source === id}
+              onClick={() => setSource(id)}
+              disabled={id === "chapter" && props.chapters.length === 0}
+              title={id === "chapter" && props.chapters.length === 0 ? "Write a chapter first" : undefined}
+              className={`min-h-10 rounded-lg px-4 text-[14px] font-semibold transition-colors disabled:opacity-50 ${source === id ? "bg-surface text-ink shadow-card" : "text-text-muted hover:text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
         {source === "text" ? (
           <div className="space-y-2">
-            <label className="btn-outline inline-flex cursor-pointer py-1.5 text-sm">
-              {reading ? "Reading…" : "📄 Upload a Word document (.docx)"}
-              <input type="file" accept=".docx,.txt,.md" className="hidden" disabled={reading} onChange={(e) => upload(e.target.files?.[0])} />
+            <FileDrop accept=".docx,.txt,.md" disabled={reading} label={reading ? "Reading…" : docName || "Upload a Word document (.docx) — or drop it here"} hint="Word, text or Markdown. Your text appears below." onFile={(file) => upload(file)} />
+            <label htmlFor="edit-text" className="label mt-2">
+              Text to edit
             </label>
-            {docName && <span className="ml-2 text-xs text-ink-soft">{docName}</span>}
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={10} className="input prose-book" placeholder="Paste your text here — or upload a .docx above…" />
+            <textarea id="edit-text" value={text} onChange={(e) => setText(e.target.value)} rows={10} className="input font-serif text-[17px] leading-relaxed" placeholder="Paste your text here…" />
           </div>
         ) : (
-          <select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="input">
+          <select aria-label="Chapter to edit" value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="input">
             {props.chapters.map((c) => (
               <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </select>
         )}
 
-        <div className="grid gap-2 sm:grid-cols-3">
-          {props.modes.map((m) => (
-            <label key={m.id} className={`cursor-pointer rounded-xl border p-3 ${mode === m.id ? "border-gold bg-gold-soft" : "border-line bg-white"}`}>
-              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
-              <span className="block text-sm font-semibold">{m.label}</span>
-              <span className="block text-xs text-ink-soft">{m.description}</span>
-            </label>
-          ))}
-        </div>
+        <fieldset>
+          <legend className="label">Type of edit</legend>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {props.modes.map((m) => (
+              <label
+                key={m.id}
+                className={`flex cursor-pointer gap-3 rounded-[14px] border p-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-gold-strong ${mode === m.id ? "border-gold-soft-border bg-gold-soft" : "border-border bg-surface hover:bg-surface-soft"}`}
+              >
+                <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="sr-only" />
+                <span aria-hidden className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${mode === m.id ? "border-ink" : "border-border-strong"}`}>
+                  {mode === m.id && <span className="h-2.5 w-2.5 rounded-full bg-ink" />}
+                </span>
+                <span>
+                  <span className="block text-[15px] font-semibold text-ink">{m.label}</span>
+                  <span className="block text-[13px] text-text-muted">{m.description}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className={`text-sm ${tooLong ? "text-danger" : "text-ink-soft"}`}>
+          <span className={`text-[14px] ${tooLong ? "text-danger" : "text-text-muted"}`}>
             {words.toLocaleString()} words {tooLong ? `— max ${props.maxWords.toLocaleString()}` : `· ${cost} credits`}
           </span>
-          <button className="btn-gold" onClick={run} disabled={loading || words === 0 || tooLong}>
-            {loading ? "Editing… (can take ~1 min)" : `Run ${props.modes.find((m) => m.id === mode)?.label}`}
+          <button className="btn-primary" onClick={run} disabled={loading || words === 0 || tooLong}>
+            {loading ? (
+              <>
+                <Spinner /> Editing… (can take ~1 min)
+              </>
+            ) : (
+              `Run ${props.modes.find((m) => m.id === mode)?.label} · ${cost} cr`
+            )}
           </button>
         </div>
         <ErrorNote message={error} />
@@ -152,58 +176,60 @@ export function EditingStudio(props: {
       {result && (
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="card">
-            <h2 className="mb-2 font-semibold text-ink-soft">Original</h2>
-            <div className="prose-book max-h-[70vh] overflow-y-auto text-ink-soft">{result.original}</div>
+            <h2 className="mb-3 font-serif text-[18px] font-semibold text-text-muted">Original</h2>
+            <div className="max-h-[70vh] overflow-y-auto font-serif text-[17px] leading-[1.75] whitespace-pre-wrap text-text-muted">{result.original}</div>
           </section>
-          <section className="card border-gold">
+          <section className="card border-gold-soft-border">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold">{result.mode === "developmental" ? "Editor's feedback" : "Edited version"}</h2>
+              <h2 className="font-serif text-[18px] font-semibold">{result.mode === "developmental" ? "Editor's feedback" : "Edited version"}</h2>
               <div className="flex gap-2">
-                <button className="btn-outline py-1.5" onClick={() => navigator.clipboard.writeText(result.result)}>Copy</button>
+                <button className="btn-secondary btn-sm" onClick={() => navigator.clipboard.writeText(result.result)}>
+                  <Copy size={15} strokeWidth={1.8} aria-hidden /> Copy
+                </button>
                 {result.mode !== "developmental" && (
-                  <button className="btn-outline py-1.5" onClick={() => downloadPost("/api/editing/docx", { text: result.result, name: docName || "edited" }).catch((e) => setError((e as Error).message))}>
-                    ⬇ .docx
+                  <button className="btn-secondary btn-sm" onClick={() => downloadPost("/api/editing/docx", { text: result.result, name: docName || "edited" }).catch((e) => setError((e as Error).message))}>
+                    <Download size={15} strokeWidth={1.8} aria-hidden /> .docx
                   </button>
                 )}
                 {source === "chapter" && result.mode !== "developmental" && (
-                  <button className="btn-primary py-1.5" onClick={applyToChapter} disabled={applied}>
-                    {applied ? "Applied ✓" : "Apply to chapter"}
+                  <button className="btn-primary btn-sm" onClick={applyToChapter} disabled={applied}>
+                    {applied ? "Applied" : "Apply to chapter"}
                   </button>
                 )}
               </div>
             </div>
             {diff && showChanges ? (
-              <div className="prose-book max-h-[70vh] overflow-y-auto whitespace-pre-wrap">
+              <div className="max-h-[70vh] overflow-y-auto font-serif text-[17px] leading-[1.75] whitespace-pre-wrap">
                 {diff.map((p, i) =>
                   p.t === "=" ? (
                     <span key={i}>{p.s}</span>
                   ) : p.t === "-" ? (
-                    <del key={i} className="rounded bg-danger-bg text-danger">{p.s}</del>
+                    <del key={i} className="rounded bg-danger-bg text-danger line-through">{p.s}</del>
                   ) : (
                     <ins key={i} className="rounded bg-success-bg text-success no-underline">{p.s}</ins>
                   ),
                 )}
               </div>
             ) : (
-              <div className="prose-book max-h-[70vh] overflow-y-auto whitespace-pre-wrap">{result.result}</div>
+              <div className="max-h-[70vh] overflow-y-auto font-serif text-[17px] leading-[1.75] whitespace-pre-wrap">{result.result}</div>
             )}
             {diff && (
-              <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+              <label className="mt-3 flex min-h-11 items-center gap-2 text-[13px] text-text-muted">
                 <input type="checkbox" checked={showChanges} onChange={(e) => setShowChanges(e.target.checked)} />
                 Highlight changes ({changes} change{changes === 1 ? "" : "s"}: <span className="text-danger line-through">removed</span>{" "}
                 <span className="text-success">added</span>)
               </label>
             )}
             {applied && (
-              <p className="mt-2 text-xs text-success">Saved into the chapter ✓ The old text is in the chapter&apos;s Version history.</p>
+              <p className="mt-2 text-[13px] text-success">Saved into the chapter. The old text is in the chapter&apos;s Version history.</p>
             )}
             {Math.abs(lengthChange) > 0.1 && (
-              <p className="mt-3 rounded-lg bg-gold-soft p-2 text-xs">
-                ⚠️ The edited text is {Math.round(Math.abs(lengthChange) * 100)}% {lengthChange < 0 ? "shorter" : "longer"} ({result.words.toLocaleString()} →{" "}
+              <p className="mt-3 rounded-[10px] bg-warning-bg p-3 text-[13px] text-warning">
+                The edited text is {Math.round(Math.abs(lengthChange) * 100)}% {lengthChange < 0 ? "shorter" : "longer"} ({result.words.toLocaleString()} →{" "}
                 {editedWords.toLocaleString()} words). Check that nothing important was {lengthChange < 0 ? "cut" : "added"} before you apply it.
               </p>
             )}
-            <p className="mt-3 text-xs text-ink-soft">Used {result.cost} credits for {result.words.toLocaleString()} words.</p>
+            <p className="meta mt-3">Used {result.cost} credits for {result.words.toLocaleString()} words.</p>
           </section>
         </div>
       )}

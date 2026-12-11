@@ -166,7 +166,7 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" id="chapters">
         {/* Chapters */}
-        <section className="card min-w-0 scroll-mt-24">
+        <section className="card min-w-0 scroll-mt-24 self-start">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="h2">{u.Many}</h2>

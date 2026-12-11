@@ -7,6 +7,7 @@ import { api } from "@/lib/client";
 import { isCompleteChapter } from "@/lib/chapter-check";
 import { VersionHistory } from "./VersionHistory";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { Spinner } from "@/components/ui/Spinner";
 
 const ERROR_MARKER = "[[FP_ERROR]]";
 const RESET_MARKER = "[[FP_RESET]]";
@@ -45,7 +46,7 @@ export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Ch
     try {
       await api(`/api/chapters/${chapter.id}`, { title, summary, content }, "PATCH");
       setSaved({ title, summary, content });
-      setNotice("Saved ✓");
+      setNotice("Saved.");
       router.refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -93,7 +94,7 @@ export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Ch
       const final = visibleText(text).trim();
       setContent(final);
       setSaved({ title, summary, content: final });
-      setNotice(`${unit.One} written and saved ✓`);
+      setNotice(`${unit.One} written and saved.`);
     } catch (e) {
       setContent((c) => c || before);
       setError((e as Error).message);
@@ -103,49 +104,46 @@ export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Ch
     }
   }
 
+  const saveButton = (
+    <button className="btn-primary" onClick={save} disabled={!dirty || saving || streaming}>
+      {saving ? "Saving…" : "Save (free)"}
+    </button>
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
       {confirmDialog}
-      <div className="card space-y-3">
-        <p className="text-xs font-semibold tracking-wide text-gold-text uppercase">{unit.One} {chapter.number}</p>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="input font-serif text-xl font-bold" disabled={streaming} />
-        <div>
-          <label className="label">What happens {unit.one === "page" ? "on this page" : "in this chapter"} (used by the AI)</label>
-          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} className="input" disabled={streaming} />
-        </div>
-        <div>
-          <label className="label">Extra instructions (optional)</label>
+      {/* Reading column */}
+      <div className="card min-w-0 p-0">
+        <div className="px-6 pt-6">
+          <p className="eyebrow">
+            {unit.One} {chapter.number}
+          </p>
+          <label htmlFor="chapter-title" className="sr-only">
+            {unit.One} title
+          </label>
           <input
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-            className="input"
-            maxLength={1000}
-            placeholder="e.g. more dialogue, end on a cliffhanger, simpler language…"
+            id="chapter-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="mt-1 w-full border-0 bg-transparent p-0 font-serif text-[28px] leading-tight font-semibold text-ink outline-none focus:ring-0"
             disabled={streaming}
           />
         </div>
-        <button className={content.trim() ? "btn-outline" : "btn-gold"} onClick={generate} disabled={streaming}>
-          {streaming ? "✍️ Writing… (you can watch it appear)" : `${content.trim() ? "↻ Regenerate" : `✨ Generate ${unit.one}`} · ${cost} credits`}
-        </button>
-      </div>
-
-      <ErrorNote message={error} />
-      {notice && !error && <p className="rounded-lg bg-success-bg p-3 text-sm text-success">{notice}</p>}
-
-      <div className="card">
-        {/* Save sits ABOVE the text (and again below it) — never floating over the words */}
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-          <span className="text-sm font-semibold">{unit.One} text</span>
-          <span className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-            {!streaming && content.trim() && !isCompleteChapter(content) && <span className="text-danger">⚠ Last sentence is not finished</span>}
-            <span>{words.toLocaleString()} words</span>
-            {dirty && !streaming && <span>· Unsaved changes</span>}
-            <button className="btn-primary py-1.5" onClick={save} disabled={!dirty || saving || streaming}>
-              {saving ? "Saving…" : "Save (free)"}
-            </button>
-          </span>
+        <div className="px-6 pt-4">
+          <ErrorNote message={error} />
+          {notice && !error && (
+            <p role="status" className="rounded-[10px] bg-success-bg p-3 text-[14px] text-success">
+              {notice}
+            </p>
+          )}
         </div>
+        <label htmlFor="chapter-text" className="sr-only">
+          {unit.One} text
+        </label>
+        {/* The text scrolls inside its own box, so the save bar below never covers any words */}
         <textarea
+          id="chapter-text"
           ref={textRef}
           value={content}
           onChange={(e) => {
@@ -153,28 +151,67 @@ export function ChapterEditor({ chapter, cost, unit = { one: "chapter", One: "Ch
             setNotice("");
           }}
           readOnly={streaming}
-          rows={22}
-          className="input prose-book min-h-[50vh]"
+          className="prose-book mx-auto block h-[calc(100vh-300px)] min-h-[420px] w-full resize-none border-0 bg-transparent px-6 py-5 text-text outline-none focus:ring-0"
           placeholder={`Click “Generate ${unit.one}”, or write your own text here.`}
         />
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
-          {dirty && !streaming && <span className="text-xs text-ink-soft">Unsaved changes</span>}
-          <button className="btn-primary" onClick={save} disabled={!dirty || saving || streaming}>
-            {saving ? "Saving…" : "Save (free)"}
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-[18px] border-t border-border bg-surface-soft px-6 py-3">
+          <span className="flex flex-wrap items-center gap-3 text-[13px] text-text-muted">
+            <span>{words.toLocaleString()} words</span>
+            {!streaming && content.trim() && !isCompleteChapter(content) && <span className="badge-danger">Last sentence is not finished</span>}
+            {dirty && !streaming && <span className="badge-warning">Unsaved changes</span>}
+            {streaming && <span className="badge-info">Writing…</span>}
+          </span>
+          {saveButton}
         </div>
       </div>
 
-      <VersionHistory
-        chapterId={chapter.id}
-        disabled={streaming}
-        onRestored={(restored) => {
-          setContent(restored);
-          setSaved((s) => ({ ...s, content: restored }));
-          setNotice("Older version restored ✓ (the text before it is in Version history)");
-          router.refresh();
-        }}
-      />
+      {/* AI side panel */}
+      <aside className="space-y-4 lg:sticky lg:top-6">
+        <section className="card space-y-4">
+          <h2 className="font-serif text-[18px] font-semibold">AI writer</h2>
+          <div>
+            <label className="label" htmlFor="chapter-brief">
+              {unit.One} brief
+            </label>
+            <textarea id="chapter-brief" value={summary} onChange={(e) => setSummary(e.target.value)} rows={4} className="input" disabled={streaming} />
+            <p className="meta mt-1">What happens {unit.one === "page" ? "on this page" : "in this chapter"} — used by the AI.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="chapter-instructions">
+              Extra instructions (optional)
+            </label>
+            <input
+              id="chapter-instructions"
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              className="input"
+              maxLength={1000}
+              placeholder="e.g. more dialogue, simpler language…"
+              disabled={streaming}
+            />
+          </div>
+          <button className={`${content.trim() ? "btn-secondary" : "btn-primary"} w-full`} onClick={generate} disabled={streaming}>
+            {streaming ? (
+              <>
+                <Spinner /> Writing… (you can watch it appear)
+              </>
+            ) : (
+              `${content.trim() ? "Regenerate" : `Generate ${unit.one}`} · ${cost} credits`
+            )}
+          </button>
+        </section>
+
+        <VersionHistory
+          chapterId={chapter.id}
+          disabled={streaming}
+          onRestored={(restored) => {
+            setContent(restored);
+            setSaved((s) => ({ ...s, content: restored }));
+            setNotice("Older version restored (the text before it is in Version history).");
+            router.refresh();
+          }}
+        />
+      </aside>
     </div>
   );
 }
