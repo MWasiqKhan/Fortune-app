@@ -26,6 +26,7 @@ export type BookSettings = {
   // "I already have a cover": the author's own finished front / back images (BookFile ids, full resolution)
   ownFrontId: string;
   ownBackId: string;
+  ownSpineId: string; // spine cut from the author's one-image full wrap (only when it fits the real spine)
   // Audiobook
   narratorVoice: NarratorVoiceId;
   // The author was offered Title Case for the title and chose to keep their own spelling
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: BookSettings = {
   coverTextColor: "#ffffff",
   ownFrontId: "",
   ownBackId: "",
+  ownSpineId: "",
   narratorVoice: "warm_female",
   titleCaseDismissed: false,
 };
@@ -79,6 +81,7 @@ export const settingsInput = z
     coverTextColor: hex,
     ownFrontId: z.string().max(40),
     ownBackId: z.string().max(40),
+    ownSpineId: z.string().max(40),
     narratorVoice: z.enum(NARRATOR_VOICES.map((v) => v.id) as [NarratorVoiceId, ...NarratorVoiceId[]]),
     titleCaseDismissed: z.boolean(),
   })

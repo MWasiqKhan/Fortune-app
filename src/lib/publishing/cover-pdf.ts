@@ -100,7 +100,12 @@ export async function buildPrintCoverPdf(book: BookContent, pageCount: number, o
   }
 
   // --- Spine --------------------------------------------------------------
-  if (opts.spineText !== false && pageCount >= MIN_PAGES_FOR_SPINE_TEXT) {
+  // The spine cut from the author's full wrap already has its own lettering
+  const spineArt = book.ownSpine;
+  if (spineArt) {
+    const img = await toPrintResolution(spineArt, spine / IN, H / IN);
+    doc.image(Buffer.from(img), BLEED + tw, 0, { width: spine, height: H });
+  } else if (opts.spineText !== false && pageCount >= MIN_PAGES_FOR_SPINE_TEXT) {
     const cx = BLEED + tw + spine / 2;
     const cy = H / 2;
     const size = Math.min(13, spine * 0.55);

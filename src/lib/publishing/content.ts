@@ -25,6 +25,7 @@ export type BookContent = {
   /** The author's own finished cover images in full resolution ("I already have a cover"), used for print. */
   ownFront?: Uint8Array;
   ownBack?: Uint8Array;
+  ownSpine?: Uint8Array;
 };
 
 /** Back-cover text: the author's own text, else the kit's blurb (cleaned), else the idea. */
@@ -111,7 +112,7 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     const f = await db.bookFile.findFirst({ where: { id: fileId, bookId } });
     return f ? readStoredFile(f.storageKey) : undefined;
   };
-  const [ownFront, ownBack] = await Promise.all([own(settings.ownFrontId), own(settings.ownBackId)]);
+  const [ownFront, ownBack, ownSpine] = await Promise.all([own(settings.ownFrontId), own(settings.ownBackId), own(settings.ownSpineId)]);
 
   return {
     id: book.id,
@@ -125,6 +126,7 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     cover,
     ownFront,
     ownBack,
+    ownSpine,
   };
 }
 
