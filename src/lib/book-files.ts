@@ -8,7 +8,9 @@ export type FileKind =
   | "cover_front"
   | "epub"
   | "interior_pdf"
-  | "print_cover_pdf"
+  | "print_cover_pdf" // Amazon KDP full-wrap paperback cover
+  | "ingram_cover_pdf" // IngramSpark full-wrap paperback cover
+  | "interior_docx" // formatted manuscript as Word
   | "audio_chapter"
   | "illustration" // a version of a scene picture (meta.illustrationId)
   | "character_ref" // a character reference image (meta.characterId)
@@ -20,6 +22,7 @@ const EXT: Record<string, string> = {
   "image/webp": "webp",
   "application/epub+zip": "epub",
   "application/pdf": "pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
   "audio/mpeg": "mp3",
 };
 

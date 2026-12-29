@@ -8,6 +8,7 @@ import { chapterEnding, isCompleteChapter } from "../chapter-check";
 import { loadBookContent, publishingFingerprint } from "../publishing/content";
 import { buildInteriorPdf } from "../publishing/interior-pdf";
 import { buildPrintCoverPdf, coverDimensions } from "../publishing/cover-pdf";
+import { buildInteriorDocx } from "../publishing/docx";
 import { buildEpub } from "../publishing/epub";
 import { getOwnedBook } from "./ghostwriting";
 
@@ -25,6 +26,11 @@ export async function incompleteChapters(bookId: string) {
   return chapters.filter((c) => !isCompleteChapter(c.content)).map((c) => ({ id: c.id, number: c.number, title: c.title, ending: chapterEnding(c.content, 40) }));
 }
 
+/** The author's own uploaded manuscript is never blocked for an unusual last line — only AI-written books are. */
+export const blocksBuild = (book: { status: string }, bad: unknown[]) => bad.length > 0 && book.status !== "imported";
+
+export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 /**
  * Build all publishing files at once: EPUB (ebook), print interior PDF, print cover PDF.
  * The cover PDF depends on the page count of the interior (spine width).
@@ -32,7 +38,7 @@ export async function incompleteChapters(bookId: string) {
 export async function buildPublishingFiles(userId: string, bookId: string) {
   const book = await getOwnedBook(userId, bookId);
   const bad = await incompleteChapters(bookId);
-  if (bad.length) {
+  if (blocksBuild(book, bad)) {
     const list = bad.map((c) => `Chapter ${c.number} ("${c.title}") ends with "${c.ending}"`).join("; ");
     throw new AppError(
       `${bad.length === 1 ? "A chapter is" : `${bad.length} chapters are`} not finished: ${list}. Open ${bad.length === 1 ? "it" : "them"} and regenerate or finish the last sentence, then build again. No credits were taken.`,
@@ -49,9 +55,16 @@ export async function buildPublishingFiles(userId: string, bookId: string) {
     { userId, bookId, type: "publishing.epubPdf", cost: CREDIT_COSTS["publishing.epubPdf"], description: `Publishing files: ${book.title}` },
     async () => {
       const { pdf, pageCount } = await buildInteriorPdf(content);
-      const [coverPdf, epub] = await Promise.all([buildPrintCoverPdf(content, pageCount), buildEpub(content)]);
+      const paper = content.settings.paper;
+      const [coverPdf, ingramPdf, epub, docx] = await Promise.all([
+        buildPrintCoverPdf(content, pageCount, { platform: "kdp", paper }),
+        buildPrintCoverPdf(content, pageCount, { platform: "ingram", paper }),
+        buildEpub(content),
+        buildInteriorDocx(content),
+      ]);
       const trim = TRIM_SIZES[content.settings.trimSize];
-      const dims = coverDimensions(content.settings.trimSize, pageCount);
+      const dims = coverDimensions(content.settings.trimSize, pageCount, "kdp", paper);
+      const ingram = coverDimensions(content.settings.trimSize, pageCount, "ingram", paper);
       const meta = {
         pageCount,
         trimSize: content.settings.trimSize,
@@ -59,16 +72,21 @@ export async function buildPublishingFiles(userId: string, bookId: string) {
         coverWidthIn: dims.widthIn,
         coverHeightIn: dims.heightIn,
         spineIn: dims.spineIn,
+        paper,
+        ingramWidthIn: ingram.widthIn,
+        ingramSpineIn: ingram.spineIn,
         fingerprint, // what the files were built from — compared on the Publish page
       };
 
-      const [epubFile, interiorFile, coverFile] = await Promise.all([
+      const [epubFile, interiorFile, coverFile, ingramFile, docxFile] = await Promise.all([
         addBookFile({ userId, bookId, kind: "epub", data: epub, mime: "application/epub+zip", replace: true, meta }),
         addBookFile({ userId, bookId, kind: "interior_pdf", data: pdf, mime: "application/pdf", replace: true, meta }),
         addBookFile({ userId, bookId, kind: "print_cover_pdf", data: coverPdf, mime: "application/pdf", replace: true, meta }),
+        addBookFile({ userId, bookId, kind: "ingram_cover_pdf", data: ingramPdf, mime: "application/pdf", replace: true, meta }),
+        addBookFile({ userId, bookId, kind: "interior_docx", data: docx, mime: DOCX_MIME, replace: true, meta }),
       ]);
       return {
-        result: { epub: epubFile.id, interior: interiorFile.id, cover: coverFile.id, ...meta },
+        result: { epub: epubFile.id, interior: interiorFile.id, cover: coverFile.id, ingramCover: ingramFile.id, docx: docxFile.id, ...meta },
         provider: null,
         preview: `${pageCount} pages, ${trim.label}`,
       };

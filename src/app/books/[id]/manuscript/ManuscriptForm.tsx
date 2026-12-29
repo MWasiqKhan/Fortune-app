@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
@@ -15,6 +14,7 @@ const WORDS_PER_PAGE: Record<string, number> = { "5x8": 230, "5.5x8.5": 270, "6x
 export function ManuscriptForm(props: {
   bookId: string;
   words: number;
+  hasFiles: boolean;
   initial: Initial;
   trimSizes: { id: string; label: string }[];
   fonts: { id: string; label: string }[];
@@ -132,6 +132,19 @@ export function ManuscriptForm(props: {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={s.includeToc} onChange={(e) => set("includeToc", e.target.checked)} /> Include a table of contents
         </label>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="label">Paper (paperback)</label>
+            <select value={s.paper} onChange={(e) => set("paper", e.target.value as BookSettings["paper"])} className="input">
+              <option value="white">White</option>
+              <option value="cream">Cream (novels)</option>
+            </select>
+          </div>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={s.runningHeaders} onChange={(e) => set("runningHeaders", e.target.checked)} /> Running headers — author name on left
+          pages, book title on right pages (like a professionally printed book)
+        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={s.chaptersStartRight} onChange={(e) => set("chaptersStartRight", e.target.checked)} /> Start every chapter on a right-hand page
           (traditional for printed books)
@@ -145,7 +158,7 @@ export function ManuscriptForm(props: {
       <div className="sticky bottom-3 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-sm backdrop-blur">
         <ErrorNote message={error} compact />
         {saved && <span className="text-sm text-success">Saved</span>}
-        {saved && <Link href={`/books/${props.bookId}/cover`} className="btn-outline">Next: Cover →</Link>}
+        {saved && <a href="#downloads" className="btn-outline">{props.hasFiles ? "Next: rebuild & download ↓" : "Next: build & download ↓"}</a>}
         <button className="btn-primary" onClick={save} disabled={saving || !authorName.trim()}>
           {saving ? "Saving…" : "Save manuscript (free)"}
         </button>

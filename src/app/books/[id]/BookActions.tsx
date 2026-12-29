@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { ErrorNote } from "@/components/ErrorNote";
 import { api, downloadPost } from "@/lib/client";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { MoreHorizontal } from "lucide-react";
+import { Download, MoreHorizontal } from "lucide-react";
 import { Spinner } from "@/components/ui/Spinner";
 
 type Unit = { one: string; many: string; One: string; Many: string };
@@ -223,5 +223,36 @@ export function BookMenu({ bookId, exportCost, canExport }: { bookId: string; ex
         </div>
       )}
     </div>
+  );
+}
+
+/** Visible download in the book header: the whole book as Word (same as Quick export in the "⋯" menu). */
+export function QuickDownload({ bookId, cost }: { bookId: string; cost: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary w-full"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          try {
+            await downloadPost(`/api/books/${bookId}/export`, { format: "docx" });
+            router.refresh();
+          } catch (e) {
+            setError((e as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? <Spinner /> : <Download size={17} strokeWidth={1.8} aria-hidden />} Download book (.docx) · {cost} cr
+      </button>
+      <ErrorNote message={error} compact />
+    </>
   );
 }

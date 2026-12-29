@@ -67,13 +67,13 @@ export function StartServiceForm({ service, audiences, defaultAuthor }: { servic
         </select>
       </div>
       <div>
-        <label className="label" htmlFor="idea">What is the book about? {service.file ? "(optional)" : ""}</label>
+        <label className="label" htmlFor="idea">What is the book about? {service.id === "cover" || service.id === "marketing" ? "" : "(optional)"}</label>
         <textarea
           id="idea"
           name="idea"
           rows={4}
           maxLength={5000}
-          required={!service.file && !fileName}
+          required={(service.id === "cover" || service.id === "marketing") && !fileName}
           className="input"
           placeholder="A few sentences: main character or message, setting, mood. Used for the cover and marketing texts."
         />

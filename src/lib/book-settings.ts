@@ -17,10 +17,15 @@ export type BookSettings = {
   fontSize: number; // points
   includeToc: boolean;
   chaptersStartRight: boolean; // print: every chapter starts on a right-hand page
+  runningHeaders: boolean; // print: author name on left pages, book title on right pages
+  paper: "white" | "cream"; // print paper (changes the spine width)
   // Print cover (back + spine)
   backCoverText: string; // empty = use the blurb from the marketing kit
   coverColor: string; // background of back cover + spine
   coverTextColor: string;
+  // "I already have a cover": the author's own finished front / back images (BookFile ids, full resolution)
+  ownFrontId: string;
+  ownBackId: string;
   // Audiobook
   narratorVoice: NarratorVoiceId;
   // The author was offered Title Case for the title and chose to keep their own spelling
@@ -40,9 +45,13 @@ export const DEFAULT_SETTINGS: BookSettings = {
   fontSize: 11,
   includeToc: true,
   chaptersStartRight: true,
+  runningHeaders: true,
+  paper: "white",
   backCoverText: "",
   coverColor: "#14213d",
   coverTextColor: "#ffffff",
+  ownFrontId: "",
+  ownBackId: "",
   narratorVoice: "warm_female",
   titleCaseDismissed: false,
 };
@@ -63,9 +72,13 @@ export const settingsInput = z
     fontSize: z.coerce.number().min(9).max(14),
     includeToc: z.boolean(),
     chaptersStartRight: z.boolean(),
+    runningHeaders: z.boolean(),
+    paper: z.enum(["white", "cream"]),
     backCoverText: z.string().max(2500),
     coverColor: hex,
     coverTextColor: hex,
+    ownFrontId: z.string().max(40),
+    ownBackId: z.string().max(40),
     narratorVoice: z.enum(NARRATOR_VOICES.map((v) => v.id) as [NarratorVoiceId, ...NarratorVoiceId[]]),
     titleCaseDismissed: z.boolean(),
   })

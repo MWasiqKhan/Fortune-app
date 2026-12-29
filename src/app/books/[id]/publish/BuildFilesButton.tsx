@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/client";
 import { ErrorNote } from "@/components/ErrorNote";
 
-export function BuildFilesButton({ bookId, cost, disabled, again }: { bookId: string; cost: number; disabled: boolean; again: boolean }) {
+export function BuildFilesButton({ bookId, cost, disabled, again, label }: { bookId: string; cost: number; disabled: boolean; again: boolean; label?: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +27,7 @@ export function BuildFilesButton({ bookId, cost, disabled, again }: { bookId: st
           }
         }}
       >
-        {loading ? "Building your files…" : `${again ? "Rebuild files" : "Build publishing files"} · ${cost} credits`}
+        {loading ? "Building your files…" : `${label ?? (again ? "Rebuild files" : "Build publishing files")} · ${cost} credits`}
       </button>
       <ErrorNote message={error} compact />
     </div>

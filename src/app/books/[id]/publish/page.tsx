@@ -7,15 +7,16 @@ import { CREDIT_COSTS, TRIM_SIZES } from "@/lib/config";
 import { fileUrl } from "@/lib/book-files";
 import { fmtDate } from "@/lib/format";
 import type { MarketingKitData } from "@/lib/services/prompts";
-import { incompleteChapters, KDP_MIN_PAGES } from "@/lib/services/publishing";
+import { blocksBuild, incompleteChapters, KDP_MIN_PAGES } from "@/lib/services/publishing";
 import { publishingFingerprint } from "@/lib/publishing/content";
 import { quickContinuityCheck } from "@/lib/services/continuity";
 import { personalize, withLink } from "@/lib/marketing-text";
 import { CopyButton } from "../marketing/MarketingClient";
 import { BuildFilesButton } from "./BuildFilesButton";
-import { AlertTriangle, BookCopy, BookOpen, CheckCircle2, ImageIcon, Smartphone, XCircle } from "lucide-react";
+import { FileCard } from "@/components/FileCard";
+import { AlertTriangle, BookCopy, BookOpen, CheckCircle2, FileText, ImageIcon, Smartphone, XCircle } from "lucide-react";
 
-type FileMeta = { pageCount?: number; trimLabel?: string; coverWidthIn?: number; coverHeightIn?: number; spineIn?: number; fingerprint?: string };
+type FileMeta = { pageCount?: number; trimLabel?: string; coverWidthIn?: number; coverHeightIn?: number; spineIn?: number; ingramWidthIn?: number; ingramSpineIn?: number; paper?: string; fingerprint?: string };
 
 function Row({ label, value, copy = true }: { label: string; value: string; copy?: boolean }) {
   return (
@@ -36,7 +37,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
     where: { id, userId: user.id },
     include: {
       chapters: { select: { content: true } },
-      files: { where: { kind: { in: ["epub", "interior_pdf", "print_cover_pdf"] } } },
+      files: { where: { kind: { in: ["epub", "interior_pdf", "print_cover_pdf", "ingram_cover_pdf", "interior_docx"] } } },
       marketingKits: { orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
@@ -49,10 +50,13 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
   const epub = file("epub");
   const interior = file("interior_pdf");
   const coverPdf = file("print_cover_pdf");
+  const ingramPdf = file("ingram_cover_pdf");
+  const docx = file("interior_docx");
   const meta = (interior?.meta ?? {}) as FileMeta;
   const base = `/books/${book.id}`;
   const [bad, current, continuity] = await Promise.all([incompleteChapters(book.id), publishingFingerprint(book.id), quickContinuityCheck(book.id)]);
   // Built from different content than what the book has now → the files are stale
+  const blocked = blocksBuild(book, bad);
   const outOfDate = Boolean(interior && meta.fingerprint && meta.fingerprint !== current);
   const description = kit ? withLink(personalize(kit.amazonDescription, book), book.bookLink) : "";
 
@@ -60,6 +64,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
     { ok: written > 0, text: `${written} of ${book.chapters.length} chapters written`, fix: base, warn: written < book.chapters.length },
     ...bad.map((c) => ({
       ok: false,
+      soft: !blocked, // the author's own uploaded text: a warning, not a blocker
       text: `Chapter ${c.number} ("${c.title}") is not finished — it ends with "${c.ending}"`,
       fix: `${base}/chapters/${c.id}`,
     })),
@@ -67,7 +72,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
     { ok: Boolean(book.coverFileId), text: book.coverFileId ? "Cover ready" : "No cover yet (files still work, but you need one to publish)", fix: `${base}/cover`, soft: true },
     { ok: Boolean(kit), text: kit ? "Marketing kit ready (description & keywords)" : "No marketing kit yet — needed for the Amazon description", fix: `${base}/marketing`, soft: true },
   ];
-  const canBuild = written > 0 && Boolean(book.authorName) && bad.length === 0;
+  const canBuild = written > 0 && Boolean(book.authorName) && !blocked;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -109,13 +114,13 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
           <div>
             <h2 className="h2">2. Build the files</h2>
             <p className="muted">
-              Ebook (EPUB) + paperback interior PDF + paperback cover PDF · {CREDIT_COSTS["publishing.epubPdf"]} credits. Build again after any change.
+              Ebook (EPUB) + paperback interior PDF + Word (.docx) + paperback cover PDFs for Amazon KDP and IngramSpark · {CREDIT_COSTS["publishing.epubPdf"]} credits. Build again after any change.
             </p>
           </div>
           <BuildFilesButton bookId={book.id} cost={CREDIT_COSTS["publishing.epubPdf"]} disabled={!canBuild} again={Boolean(epub)} />
         </div>
 
-        {bad.length > 0 && (
+        {blocked && (
           <p className="rounded-[10px] bg-danger-bg p-3 text-[14px] text-danger">
             Finish {bad.length === 1 ? "the chapter" : `the ${bad.length} chapters`} marked in red above before building — a chapter that stops mid-sentence would go into
             your ebook and paperback.
@@ -176,7 +181,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
                 <span className="grid h-10 w-10 place-items-center rounded-[10px] bg-surface-active text-ink">
                   <BookCopy size={20} strokeWidth={1.8} aria-hidden />
                 </span>
-                <p className="mt-3 text-[15px] font-semibold text-ink">Paperback cover (full wrap)</p>
+                <p className="mt-3 text-[15px] font-semibold text-ink">Amazon KDP cover (full wrap)</p>
                 <p className="meta">
                   Back + spine + front, {meta.coverWidthIn?.toFixed(3)}&quot; × {meta.coverHeightIn?.toFixed(3)}&quot; incl. bleed, spine {meta.spineIn?.toFixed(3)}&quot;.
                 </p>
@@ -197,6 +202,16 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
                   <Link href={`${base}/cover`} className="btn-secondary mt-3 w-full">Make a cover first</Link>
                 )}
               </div>
+              {ingramPdf && (
+                <FileCard
+                  icon={BookCopy}
+                  title="IngramSpark cover (full wrap)"
+                  note={`For IngramSpark (bookstores, libraries) · ${meta.ingramWidthIn?.toFixed(3)}" × ${meta.coverHeightIn?.toFixed(3)}" incl. bleed, spine ${meta.ingramSpineIn?.toFixed(3)}" (${meta.paper ?? "white"} paper).`}
+                  preview={fileUrl(ingramPdf.id)}
+                  download={fileUrl(ingramPdf.id, true)}
+                />
+              )}
+              {docx && <FileCard icon={FileText} title="Word document (.docx)" note="Formatted manuscript — same layout as the PDF, editable in Word." download={fileUrl(docx.id, true)} cta="Download .docx" />}
             </div>
           </>
         )}
@@ -250,6 +265,7 @@ export default async function PublishPage({ params }: PageProps<"/books/[id]/pub
         <div>
           <h3 className="font-serif text-[18px] font-semibold">Other stores (optional, more readers)</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 marker:text-gold-strong">
+            <li><b>IngramSpark</b> — paperback in bookstores and libraries worldwide: upload the <b>interior PDF</b> and the <b>IngramSpark cover PDF</b> (same trim size and paper as above). IngramSpark needs your own ISBN.</li>
             <li><b>Draft2Digital</b> — one upload of the EPUB reaches Apple Books, Kobo, Barnes & Noble and libraries.</li>
             <li><b>Google Play Books Partner Center</b> — upload the EPUB directly.</li>
             <li>If you join <b>KDP Select</b> (Kindle Unlimited), the ebook must be exclusive to Amazon for 90 days, so skip the other stores during that time.</li>

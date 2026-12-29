@@ -22,6 +22,8 @@ export function EditingStudio(props: {
   initialChapterId?: string;
   pricePer1000: number;
   maxWords: number;
+  maxTotalWords: number;
+  partWords: number;
 }) {
   const router = useRouter();
   const [confirmDialog, ask] = useConfirm();
@@ -36,6 +38,7 @@ export function EditingStudio(props: {
   const [showChanges, setShowChanges] = useState(true);
   const [docName, setDocName] = useState(""); // the uploaded .docx, so the edit can be downloaded as .docx too
   const [reading, setReading] = useState(false);
+  const [progress, setProgress] = useState(""); // "part 2 of 7" while a long document is edited
 
   /** Read an uploaded Word / text file into the text box (free). */
   async function upload(file: File | undefined) {
@@ -60,14 +63,42 @@ export function EditingStudio(props: {
 
   const chapter = props.chapters.find((c) => c.id === chapterId);
   const words = source === "text" ? countWords(text) : chapter?.words ?? 0;
-  const cost = Math.max(1, Math.ceil(words / 1000)) * props.pricePer1000;
-  const tooLong = words > props.maxWords;
+  // A long pasted / uploaded text is edited in parts (split at paragraphs), then joined again
+  const parts = useMemo(() => (source === "text" && words > props.maxWords ? splitParts(text, props.partWords) : null), [source, text, words, props.maxWords, props.partWords]);
+  const cost = (parts ? parts.map(countWords) : [words]).reduce((n, w) => n + Math.max(1, Math.ceil(w / 1000)) * props.pricePer1000, 0);
+  const limit = source === "text" ? props.maxTotalWords : props.maxWords;
+  const tooLong = words > limit;
 
   async function run() {
     setLoading(true);
     setError("");
     setResult(null);
     setApplied(false);
+    if (parts) {
+      const done: Result[] = [];
+      try {
+        for (let i = 0; i < parts.length; i++) {
+          setProgress(`part ${i + 1} of ${parts.length}`);
+          done.push(await api<Result>("/api/editing", { mode, text: parts[i] }));
+        }
+      } catch (e) {
+        setError(`${(e as Error).message} — stopped at part ${done.length + 1} of ${parts.length}. ${done.length ? "The parts already edited are shown below; run the rest again." : ""}`);
+      }
+      if (done.length) {
+        const sep = mode === "developmental" ? (i: number) => `\n\n——— Part ${i + 1} ———\n\n` : () => "\n\n";
+        setResult({
+          original: done.map((r) => r.original).join("\n\n"),
+          result: done.map((r, i) => (i ? sep(i) : mode === "developmental" ? sep(0).trimStart() : "") + r.result).join(""),
+          cost: done.reduce((n, r) => n + r.cost, 0),
+          words: done.reduce((n, r) => n + r.words, 0),
+          mode,
+        });
+      }
+      setProgress("");
+      setLoading(false);
+      router.refresh();
+      return;
+    }
     try {
       const r = await api<Result>("/api/editing", source === "text" ? { mode, text } : { mode, chapterId });
       setResult(r);
@@ -91,6 +122,12 @@ export function EditingStudio(props: {
       setError((e as Error).message);
     }
   }
+
+  const downloadResult = () =>
+    result &&
+    downloadPost("/api/editing/docx", { text: result.result, name: result.mode === "developmental" ? `${docName || "manuscript"}-feedback` : docName || "edited" }).catch((e) =>
+      setError((e as Error).message),
+    );
 
   const diff = useMemo(() => (result && result.mode !== "developmental" ? diffWords(result.original, result.result) : null), [result]);
   const changes = diff?.filter((p) => p.t !== "=" && p.s.trim()).length ?? 0;
@@ -158,12 +195,12 @@ export function EditingStudio(props: {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className={`text-[14px] ${tooLong ? "text-danger" : "text-text-muted"}`}>
-            {words.toLocaleString()} words {tooLong ? `— max ${props.maxWords.toLocaleString()}` : `· ${cost} credits`}
+            {words.toLocaleString()} words {tooLong ? `— max ${limit.toLocaleString()}` : `· ${cost} credits${parts ? ` · edited in ${parts.length} parts` : ""}`}
           </span>
           <button className="btn-primary" onClick={run} disabled={loading || words === 0 || tooLong}>
             {loading ? (
               <>
-                <Spinner /> Editing… (can take ~1 min)
+                <Spinner /> {progress ? `Editing ${progress}… (about 1 min each)` : "Editing… (can take ~1 min)"}
               </>
             ) : (
               `Run ${props.modes.find((m) => m.id === mode)?.label} · ${cost} cr`
@@ -172,6 +209,18 @@ export function EditingStudio(props: {
         </div>
         <ErrorNote message={error} />
       </div>
+
+      {result && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-gold-soft-border bg-gold-soft p-4">
+          <p className="text-[15px] text-text">
+            <b>{result.mode === "developmental" ? "Your editor's feedback is ready." : "Your edited text is ready."}</b>{" "}
+            {result.mode === "developmental" ? "Download it as a Word document to keep it." : "Download it as a Word document — the corrected version, ready to use."}
+          </p>
+          <button className="btn-primary" onClick={downloadResult}>
+            <Download size={17} strokeWidth={1.8} aria-hidden /> Download {result.mode === "developmental" ? "feedback" : "edited document"} (.docx)
+          </button>
+        </div>
+      )}
 
       {result && (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -186,11 +235,9 @@ export function EditingStudio(props: {
                 <button className="btn-secondary btn-sm" onClick={() => navigator.clipboard.writeText(result.result)}>
                   <Copy size={15} strokeWidth={1.8} aria-hidden /> Copy
                 </button>
-                {result.mode !== "developmental" && (
-                  <button className="btn-secondary btn-sm" onClick={() => downloadPost("/api/editing/docx", { text: result.result, name: docName || "edited" }).catch((e) => setError((e as Error).message))}>
-                    <Download size={15} strokeWidth={1.8} aria-hidden /> .docx
-                  </button>
-                )}
+                <button className="btn-secondary btn-sm" onClick={downloadResult}>
+                  <Download size={15} strokeWidth={1.8} aria-hidden /> .docx
+                </button>
                 {source === "chapter" && result.mode !== "developmental" && (
                   <button className="btn-primary btn-sm" onClick={applyToChapter} disabled={applied}>
                     {applied ? "Applied" : "Apply to chapter"}
@@ -235,4 +282,38 @@ export function EditingStudio(props: {
       )}
     </div>
   );
+}
+
+/** Split a long text at paragraph breaks into parts of about `size` words (a single huge paragraph is cut at sentences). */
+function splitParts(text: string, size: number) {
+  const paras = text.split(/\n\s*\n/).filter((p) => p.trim());
+  const parts: string[] = [];
+  let cur: string[] = [];
+  let n = 0;
+  const push = () => {
+    if (cur.length) parts.push(cur.join("\n\n"));
+    cur = [];
+    n = 0;
+  };
+  for (const p of paras) {
+    const w = countWords(p);
+    if (w > size) {
+      push();
+      let chunk = "";
+      for (const sentence of p.match(/[^.!?…]+[.!?…]+["”’')\]]*\s*|[^.!?…]+$/g) ?? [p]) {
+        if (countWords(chunk + sentence) > size && chunk) {
+          parts.push(chunk.trim());
+          chunk = "";
+        }
+        chunk += sentence;
+      }
+      if (chunk.trim()) parts.push(chunk.trim());
+      continue;
+    }
+    if (n + w > size) push();
+    cur.push(p);
+    n += w;
+  }
+  push();
+  return parts;
 }

@@ -27,7 +27,7 @@ import { BookJourney } from "@/components/BookJourney";
 import { BookCover } from "@/components/ui/BookCover";
 import { Badge, type Tone } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { OutlineButton, BookBasicsForm, TitleCaseHint, BookMenu } from "./BookActions";
+import { OutlineButton, BookBasicsForm, TitleCaseHint, BookMenu, QuickDownload } from "./BookActions";
 import { ContinuityPanel, StoryBibleEditor } from "./StoryTools";
 import { WriteAllChapters } from "./WriteAllChapters";
 import { isEmptyBible, readStoryBible } from "@/lib/story-bible";
@@ -155,6 +155,12 @@ export default async function BookPage({ params }: PageProps<"/books/[id]">) {
               {hasFiles && (
                 <Link href={`${base}/publish`} className="btn-secondary w-full">
                   <Download size={17} strokeWidth={1.8} aria-hidden /> Download publishing files
+                </Link>
+              )}
+              {written.length > 0 && <QuickDownload bookId={book.id} cost={CREDIT_COSTS["publishing.export"]} />}
+              {written.length > 0 && (
+                <Link href={`${base}/manuscript#downloads`} className="btn-ghost w-full">
+                  Formatted PDF / Word / EPUB →
                 </Link>
               )}
             </div>

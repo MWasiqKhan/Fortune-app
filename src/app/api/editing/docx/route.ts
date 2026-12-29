@@ -14,7 +14,7 @@ export const POST = route(async (req: Request) => {
   return new Response(Buffer.from(data), {
     headers: {
       "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "content-disposition": `attachment; filename="${base}-edited.docx"`,
+      "content-disposition": `attachment; filename="${base.endsWith("-feedback") ? base : `${base}-edited`}.docx"`,
       "cache-control": "no-store",
     },
   });

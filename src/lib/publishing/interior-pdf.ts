@@ -174,7 +174,15 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
         first = true;
         continue;
       }
-      doc.text(para.text, margins.left, doc.y, { width: textWidth, align: "justify", indent: first ? 0 : s.fontSize * 1.5, lineGap });
+      const lead = first ? para.text.match(/^(\S+(?:\s+\S+){0,2})([\s\S]*)$/) : null;
+      if (lead) {
+        // First paragraph of a chapter / scene: no indent, first words in capitals (like a printed novel)
+        // pdfkit drops leading spaces of a continued run, so the space goes at the end of the capitals
+        doc.text(`${lead[1].toUpperCase()} `, margins.left, doc.y, { width: textWidth, align: "justify", lineGap, continued: Boolean(lead[2].trim()) });
+        if (lead[2].trim()) doc.text(lead[2].trimStart(), { width: textWidth, align: "justify", lineGap });
+      } else {
+        doc.text(para.text, margins.left, doc.y, { width: textWidth, align: "justify", indent: first ? 0 : s.fontSize * 1.5, lineGap });
+      }
       first = false;
     }
   }
@@ -215,7 +223,7 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
     });
   }
 
-  // --- Page numbers ---------------------------------------------------------
+  // --- Page numbers + running headers (author on left pages, title on right pages)
   const total = pageCount();
   for (let i = firstBodyPage; i < total; i++) {
     if (noNumber.has(i) || chapterStart.includes(i)) continue; // chapter opening pages stay clean
@@ -224,6 +232,11 @@ export async function buildInteriorPdf(book: BookContent): Promise<{ pdf: Uint8A
     doc.page.margins.bottom = 0; // writing inside the margin must not add a new page
     doc.font("body").fontSize(9).fillColor("#333333");
     doc.text(String(i + 1), 0, H - 0.5 * IN, { width: W, align: "center", lineBreak: false });
+    if (s.runningHeaders && !book.picture) {
+      const label = ((i + 1) % 2 === 0 ? book.author : book.title).toUpperCase();
+      doc.font("body").fontSize(7.5).fillColor("#444444");
+      doc.text(label, margins.left, 0.45 * IN, { width: textWidth, align: "center", lineBreak: false, ellipsis: true, characterSpacing: 1.2 });
+    }
     doc.page.margins.bottom = bottom;
   }
 

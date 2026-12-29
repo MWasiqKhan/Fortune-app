@@ -45,6 +45,9 @@ export function audiobookCost(charCount: number) {
 
 /** Longest text a user can send to the editor in one go. */
 export const EDITING_MAX_WORDS = 8000;
+/** A longer uploaded document is edited in parts of about this size, one after another (whole book in one go). */
+export const EDITING_PART_WORDS = 3000;
+export const EDITING_MAX_TOTAL_WORDS = 120_000;
 
 /** How long each AI-written chapter should be. The AI is allowed about ±15%. */
 export const CHAPTER_LENGTHS = {
@@ -317,11 +320,12 @@ export const lengthOptions = () =>
  */
 export const STANDALONE_SERVICES = [
   { id: "import", tag: "Import", name: "Import my manuscript", file: true, next: "", price: "Free", text: "Upload your finished book (.docx, .txt or .md). It is split into chapters — then use any service on it." },
-  { id: "formatting", tag: "Format", name: "Formatting only", file: true, next: "/manuscript", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits for the files`, text: "Your manuscript as a properly formatted book: trim size, font, title page, copyright page, table of contents." },
+  { id: "formatting", tag: "Format", name: "Formatting only", file: true, next: "/manuscript", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits for the files`, text: "Your manuscript as a properly formatted book — download a print-ready PDF, a formatted Word file and an EPUB: trim size, font, title & copyright pages, contents, running headers." },
+  { id: "coverfiles", tag: "Design", name: "Format my own cover", file: false, next: "/cover?mode=own", price: "Free", text: "Already have a cover? Upload it and get the Kindle ebook cover plus print-ready full-wrap covers for Amazon KDP and IngramSpark." },
   { id: "cover", tag: "Design", name: "Cover only", file: false, next: "/cover", price: `${CREDIT_COSTS["design.cover"]} credits (AI) · own picture free`, text: "A cover for a book you wrote yourself: AI artwork or your own picture, with your title and name." },
   { id: "audiobook", tag: "Listen", name: "Audiobook only", file: true, next: "/audiobook", price: `${CREDIT_COSTS["audiobook.per1000Chars"]} credits per 1,000 characters`, text: "An AI narrator reads your manuscript — one MP3 per chapter, one voice for the whole book." },
   { id: "marketing", tag: "Launch", name: "Marketing only", file: false, next: "/marketing", price: `${CREDIT_COSTS["marketing.kit"]} credits`, text: "Blurb, Amazon description, 7 KDP keywords, categories, social posts, ads and launch emails for your book." },
-  { id: "editing", tag: "Polish", name: "Edit a Word document", file: false, next: "", href: "/editing?source=docx", price: `${CREDIT_COSTS["editing.per1000Words"]} credits per 1,000 words`, text: "Upload a .docx, proofread or line edit it with every change shown, and download the edited .docx." },
+  { id: "editing", tag: "Polish", name: "Proofreading / editing only", file: false, next: "", href: "/editing?source=docx", price: `${CREDIT_COSTS["editing.per1000Words"]} credits per 1,000 words`, text: "Upload your .docx, proofread or line edit it with every change shown, then download the corrected Word file." },
   { id: "kdp", tag: "Publish", name: "Amazon KDP prep", file: true, next: "/publish", price: `${CREDIT_COSTS["publishing.epubPdf"]} credits for the files`, text: "Kindle EPUB, print-ready interior PDF, full-wrap cover, copy-paste Amazon details and a KDP step-by-step guide." },
 ] as const;
 export type StandaloneServiceId = (typeof STANDALONE_SERVICES)[number]["id"];
@@ -331,7 +335,7 @@ export const SERVICE_CARDS = [
   { tag: "Write", name: "Ghostwriting", href: "/books/new", text: "Idea → outline → chapters, at the length you choose.", price: `From ${CREDIT_COSTS["ghostwriting.outline"]} credits` },
   { tag: "Polish", name: "Editing", href: "/editing", text: "Proofread, line edit or feedback, with every change shown.", price: `${CREDIT_COSTS["editing.per1000Words"]} credits / 1,000 words` },
   { tag: "Format", name: "Manuscript & format", href: "/services/start?service=formatting", text: "Trim size, font, title and copyright pages, contents.", price: "Free · files " + CREDIT_COSTS["publishing.epubPdf"] + " credits" },
-  { tag: "Design", name: "Cover design", href: "/services/start?service=cover", text: "AI artwork or your own picture, with title and author.", price: `${CREDIT_COSTS["design.cover"]} credits · own picture free` },
+  { tag: "Design", name: "Cover design", href: "/services/start?service=cover", text: "AI artwork, your own picture — or format a cover you already have for KDP, IngramSpark and ebook.", price: `${CREDIT_COSTS["design.cover"]} credits · own picture free` },
   { tag: "Illustrate", name: "Illustrations", href: "/illustrations", text: "One art style, characters that look the same on every page.", price: `From ${CREDIT_COSTS["illustration.draft"]} credits` },
   { tag: "Listen", name: "Audiobook", href: "/services/start?service=audiobook", text: "One AI narrator reads your book — an MP3 per chapter.", price: `${CREDIT_COSTS["audiobook.per1000Chars"]} credits / 1,000 characters` },
   { tag: "Launch", name: "Marketing kit", href: "/services/start?service=marketing", text: "Blurb, Amazon description, keywords, posts, ads, emails.", price: `${CREDIT_COSTS["marketing.kit"]} credits` },

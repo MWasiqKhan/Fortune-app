@@ -22,6 +22,9 @@ export type BookContent = {
   chapters: { number: number; title: string; content: string; pictures: BookPicture[] }[];
   blurb: string;
   cover?: { data: Uint8Array; mime: string };
+  /** The author's own finished cover images in full resolution ("I already have a cover"), used for print. */
+  ownFront?: Uint8Array;
+  ownBack?: Uint8Array;
 };
 
 /** Back-cover text: the author's own text, else the kit's blurb (cleaned), else the idea. */
@@ -103,6 +106,13 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     if (file) cover = { data: await readStoredFile(file.storageKey), mime: file.mime };
   }
 
+  const own = async (fileId: string) => {
+    if (!fileId) return undefined;
+    const f = await db.bookFile.findFirst({ where: { id: fileId, bookId } });
+    return f ? readStoredFile(f.storageKey) : undefined;
+  };
+  const [ownFront, ownBack] = await Promise.all([own(settings.ownFrontId), own(settings.ownBackId)]);
+
   return {
     id: book.id,
     title: book.title,
@@ -113,6 +123,8 @@ export async function loadBookContent(bookId: string): Promise<BookContent> {
     chapters: book.chapters.map((c) => ({ number: c.number, title: c.title, content: c.content, pictures: pictures.get(c.id) ?? [] })),
     blurb: stripMarkdown(backCoverBlurb(book, settings, kit)),
     cover,
+    ownFront,
+    ownBack,
   };
 }
 
