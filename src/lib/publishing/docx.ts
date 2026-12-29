@@ -43,7 +43,7 @@ export async function buildInteriorDocx(book: BookContent): Promise<Uint8Array> 
       spacing: { before: opts.before ?? 0, after: opts.after ?? 0 },
       children: [new TextRun({ text, size: opts.size ?? size, bold: opts.bold, italics: opts.italics, allCaps: opts.caps, characterSpacing: opts.spacing })],
     });
-  const gap = (twips: number) => new Paragraph({ spacing: { before: twips } });
+  const gap = (twips: number) => new Paragraph({ spacing: { before: Math.round(twips) } });
   const breakPage = () => new Paragraph({ children: [new PageBreak()] });
   const plain = (children: Paragraph[]): ISectionOptions => ({ properties: { page, titlePage: false }, children });
 
@@ -70,7 +70,7 @@ export async function buildInteriorDocx(book: BookContent): Promise<Uint8Array> 
   }
   if (s.includeToc && book.chapters.length > 1 && !book.picture) {
     front.push(breakPage(), center("Contents", { size: pt(18), bold: true, after: 400 }));
-    for (const ch of book.chapters) front.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: `${ch.number}.  ${ch.title}`, size })] }));
+    for (const ch of book.chapters) front.push(new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: `${ch.number}.  ${chapterTitle(ch)}`, size })] }));
   }
 
   // --- Running headers (author on left pages, title on right pages) + page numbers
@@ -98,10 +98,15 @@ export async function buildInteriorDocx(book: BookContent): Promise<Uint8Array> 
       : [
           gap(trim.height * TW * 0.12),
           center(`Chapter ${ch.number}`, { size: pt(10), caps: true, spacing: 40 }),
-          new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { before: 120, after: 600 }, children: [new TextRun({ text: ch.title, size: pt(Math.min(22, s.fontSize * 1.9)), bold: true, color: "000000" })] }),
+          new Paragraph({ heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { before: 120, after: 600 }, children: [new TextRun({ text: chapterTitle(ch), font, size: pt(Math.min(22, s.fontSize * 1.9)), bold: true, color: "000000" })] }),
         ];
     let first = true;
-    for (const para of toParagraphs(ch.content)) {
+    const paras = toParagraphs(ch.content);
+    for (const [i, para] of paras.entries()) {
+      if (i === paras.length - 1 && /^(the end|fin)[.!]?$/i.test(para.text.trim())) {
+        kids.push(center(para.text.trim(), { caps: true, spacing: 60, before: 600 }));
+        continue;
+      }
       if (para.kind === "break") {
         kids.push(center("* * *", { before: 200, after: 200 }));
         first = true;
@@ -126,6 +131,11 @@ export async function buildInteriorDocx(book: BookContent): Promise<Uint8Array> 
     sections: [plain(front), ...chapters, ...back("Acknowledgements", s.acknowledgements), ...back("About the Author", s.aboutAuthor)],
   });
   return new Uint8Array(await Packer.toBuffer(doc));
+}
+
+/** Chapter title without a leading "Chapter 3:" (the heading above it already says "Chapter 3"). */
+function chapterTitle(ch: { number: number; title: string }) {
+  return ch.title.replace(/^chapter\s+[\w-]+\s*[:.\-–—]?\s*/i, "").trim() || ch.title;
 }
 
 /** First paragraph of a chapter: no indent and the first words in capitals, like a printed novel. */
